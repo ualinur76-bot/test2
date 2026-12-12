@@ -1,0 +1,36 @@
+import { NextResponse } from 'next/server';
+import { sql } from '@/lib/db';
+import { getSession } from '@/lib/session';
+import { audit, ipOf } from '@/lib/http';
+import { masterById, serviceById } from '@/lib/catalog';
+
+export const runtime = 'nodejs';
+
+// Экранирование и защита от формул в Excel (=, +, -, @ в начале ячейки)
+const cell = (v) => {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+};
+
+export async function GET(req) {
+  const s = await getSession();
+  if (!s?.isAdmin || !s.adminVerified) return new NextResponse('Not found', { status: 404 });
+
+  const rows = await sql`
+    SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, created_at
+    FROM bookings ORDER BY day DESC, slot DESC LIMIT 5000`;
+  const head = ['ID', 'Дата', 'Время', 'Клиент', 'Телефон', 'Услуги', 'Сумма', 'Мастер', 'Статус', 'Создано'];
+  const lines = rows.map((r) =>
+    [r.id, r.day, r.slot, r.name, r.phone, r.services.map((id) => serviceById(id)?.name || id).join('; '), r.total,
+      masterById(r.master_id)?.name || r.master_id, r.status, new Date(r.created_at).toISOString()].map(cell).join(','),
+  );
+  await audit(s.user.email, 'admin.export', { rows: rows.length }, ipOf(req));
+  return new NextResponse(`﻿${[head.map(cell).join(','), ...lines].join('\r\n')}`, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="bookings.csv"',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
