@@ -34,3 +34,16 @@ export async function checkCode(email, purpose, code) {
   if (!used.length) return { ok: false, error: 'Код уже использован' };
   return { ok: true, name: row.name };
 }
+
+// После подтверждения кода выдаём одноразовый «билет» на 15 минут, чтобы задать пароль
+export async function issueTicket(email, purpose) {
+  const ticket = crypto.randomBytes(32).toString('base64url');
+  const p = `${purpose}_ticket`;
+  await sql`UPDATE email_codes SET used_at = now() WHERE email = ${email} AND purpose = ${p} AND used_at IS NULL`;
+  await sql`
+    INSERT INTO email_codes (email, purpose, code_hash, expires_at)
+    VALUES (${email}, ${p}, ${hmac(`${email}:${p}:${ticket}`)}, now() + interval '15 minutes')`;
+  return ticket;
+}
+
+export const checkTicket = (email, purpose, ticket) => checkCode(email, `${purpose}_ticket`, ticket);

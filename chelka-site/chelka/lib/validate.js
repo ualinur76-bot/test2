@@ -52,3 +52,13 @@ export function maskPhone(raw) {
 }
 
 export const isCode = (v) => typeof v === 'string' && /^\d{6}$/.test(v);
+
+// Правила пароля: от 8 символов, буквы и цифры, не совпадает с почтой
+export function passwordProblem(pass, email = '') {
+  if (typeof pass !== 'string' || pass.length < 8) return 'Пароль должен быть не короче 8 символов';
+  if (pass.length > 128) return 'Пароль слишком длинный';
+  if (!/\p{L}/u.test(pass) || !/\d/.test(pass)) return 'В пароле нужны буквы и цифры';
+  if (email && pass.toLowerCase().includes(email.split('@')[0].toLowerCase())) return 'Пароль не должен повторять почту';
+  if (/^(.)\1+$/.test(pass) || /^(12345678|password|qwerty123|11111111)/i.test(pass)) return 'Слишком простой пароль';
+  return null;
+}

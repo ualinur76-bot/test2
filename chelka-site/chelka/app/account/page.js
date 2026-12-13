@@ -51,7 +51,10 @@ export default async function AccountPage() {
             <AccountBookings items={list} />
           </div>
           <div style={{ marginTop: 32 }}>
-            <LogoutButton />
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <a href="/reset" className="btn btn-ghost btn-sm">Сменить пароль</a>
+              <LogoutButton />
+            </div>
           </div>
         </div>
       </main>
