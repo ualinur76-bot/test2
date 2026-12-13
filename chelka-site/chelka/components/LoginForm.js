@@ -11,9 +11,17 @@ const GOOGLE_ERRORS = {
   userinfo: 'Google не отдал данные профиля. Попробуйте ещё раз',
   email: 'Почта в этом Google-аккаунте не подтверждена',
   server: 'Сайт не смог сохранить вход: проверьте подключение базы данных',
+  denied: 'Вход через Google отменён',
 };
 
-export default function LoginForm({ googleError, why, mode = 'login' }) {
+const GOOGLE_CODES = {
+  invalid_client: 'GOOGLE_CLIENT_SECRET в Vercel не подходит к GOOGLE_CLIENT_ID. Вставьте пару от одного клиента и сделайте Redeploy',
+  invalid_grant: 'Код входа от Google устарел. Нажмите «Войти через Google» ещё раз',
+  redirect_uri_mismatch: 'В Google Console у клиента не указан адрес возврата этого сайта',
+  unauthorized_client: 'Этот клиент Google не разрешён для входа на сайт',
+};
+
+export default function LoginForm({ googleError, why, g, mode = 'login' }) {
   const register = mode === 'register';
   const [step, setStep] = useState('email');
   const [name, setName] = useState('');
@@ -21,7 +29,7 @@ export default function LoginForm({ googleError, why, mode = 'login' }) {
   const [code, setCode] = useState('');
   const [consent, setConsent] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(googleError ? GOOGLE_ERRORS[why] || 'Не получилось войти через Google. Попробуйте ещё раз или войдите по почте' : '');
+  const [error, setError] = useState(googleError ? GOOGLE_CODES[g] || GOOGLE_ERRORS[why] || 'Не получилось войти через Google. Попробуйте ещё раз или войдите по почте' : '');
   const [wait, setWait] = useState(0);
 
   useEffect(() => {

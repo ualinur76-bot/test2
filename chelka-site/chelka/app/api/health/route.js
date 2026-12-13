@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { dbStatus } from '@/lib/db';
+import { googleCheck } from '@/lib/google';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,8 +15,7 @@ export async function GET() {
       database: await dbStatus(),
       SITE_URL: process.env.SITE_URL || 'НЕТ',
       AUTH_SECRET: secret.length >= 32 ? 'есть' : 'НЕТ или короче 32 символов',
-      GOOGLE_CLIENT_ID: has('GOOGLE_CLIENT_ID'),
-      GOOGLE_CLIENT_SECRET: has('GOOGLE_CLIENT_SECRET'),
+      ...googleCheck(),
       GMAIL_USER: has('GMAIL_USER'),
       GMAIL_APP_PASSWORD: !gmailPass ? 'НЕТ' : /^[a-z]{16}$/.test(gmailPass) ? 'есть' : 'не похож на пароль приложения (нужно 16 букв)',
       ADMIN_EMAILS: has('ADMIN_EMAILS'),

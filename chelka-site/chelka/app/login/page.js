@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }) {
           <div className="auth-card">
             <h1>Вход</h1>
             <p className="muted" style={{ marginTop: 6 }}>Без пароля: пришлём код на почту</p>
-            <LoginForm googleError={sp?.error === 'google'} why={typeof sp?.why === 'string' ? sp.why : ''} />
+            <LoginForm googleError={sp?.error === 'google'} why={typeof sp?.why === 'string' ? sp.why : ''} g={typeof sp?.g === 'string' ? sp.g : ''} />
           </div>
         </div>
       </main>

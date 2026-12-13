@@ -2,15 +2,17 @@ import { NextResponse } from 'next/server';
 import { safeEqual, audit, ipOf, rateLimit, siteUrl } from '@/lib/http';
 import { normEmail, cleanName } from '@/lib/validate';
 import { createSession, upsertUser } from '@/lib/session';
+import { googleCreds } from '@/lib/google';
 
 export const runtime = 'nodejs';
 
 export async function GET(req) {
   const base = siteUrl(req);
-  const fail = (why) => {
-    console.error('google auth:', why);
-    const code = ['state', 'token', 'userinfo', 'email'].includes(why) ? why : 'server';
-    const r = NextResponse.redirect(`${base}/login?error=google&why=${code}`);
+  const fail = (why, g = '') => {
+    console.error('google auth:', why, g);
+    const code = ['state', 'token', 'userinfo', 'email', 'denied'].includes(why) ? why : 'server';
+    const gq = /^[a-z_]{3,40}$/.test(g) ? `&g=${g}` : '';
+    const r = NextResponse.redirect(`${base}/login?error=google&why=${code}${gq}`);
     r.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
     return r;
   };
@@ -18,6 +20,7 @@ export async function GET(req) {
   try {
     await rateLimit(`google:ip:${ipOf(req)}`, 20, 900);
     const params = new URL(req.url).searchParams;
+    if (params.get('error')) return fail('denied', String(params.get('error')).slice(0, 40));
     const code = params.get('code');
     const state = params.get('state');
     const [savedState, verifier] = (req.cookies.get('g_oauth')?.value || '').split('.');
@@ -28,15 +31,22 @@ export async function GET(req) {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         code,
-        client_id: process.env.GOOGLE_CLIENT_ID,
-        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        client_id: googleCreds().id,
+        client_secret: googleCreds().secret,
         redirect_uri: `${base}/api/auth/google/callback`,
         grant_type: 'authorization_code',
         code_verifier: verifier,
       }),
     });
-    if (!tokenRes.ok) console.error('google token', tokenRes.status, (await tokenRes.text()).slice(0, 300));
-      return fail('token');
+    if (!tokenRes.ok) {
+      const body = await tokenRes.text();
+      console.error('google token', tokenRes.status, body.slice(0, 300));
+      let g = '';
+      try {
+        g = String(JSON.parse(body).error || '');
+      } catch {}
+      return fail('token', g);
+    }
     const { access_token } = await tokenRes.json();
 
     const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
