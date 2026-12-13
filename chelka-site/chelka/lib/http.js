@@ -61,17 +61,17 @@ export async function rateLimit(name, limit, windowSec) {
   // Префикс v2: старые блокировки после обновления больше не действуют
   const key = `v2:${name}`;
   const rows = await sql`
-    INSERT INTO rate_limits (key, count, reset_at)
+    INSERT INTO ch_rate_limits (key, count, reset_at)
     VALUES (${key}, 1, now() + make_interval(secs => ${windowSec}))
     ON CONFLICT (key) DO UPDATE SET
-      count = CASE WHEN rate_limits.reset_at < now() THEN 1 ELSE rate_limits.count + 1 END,
-      reset_at = CASE WHEN rate_limits.reset_at < now() THEN now() + make_interval(secs => ${windowSec}) ELSE rate_limits.reset_at END
+      count = CASE WHEN ch_rate_limits.reset_at < now() THEN 1 ELSE ch_rate_limits.count + 1 END,
+      reset_at = CASE WHEN ch_rate_limits.reset_at < now() THEN now() + make_interval(secs => ${windowSec}) ELSE ch_rate_limits.reset_at END
     RETURNING count, GREATEST(1, CEIL(EXTRACT(EPOCH FROM (reset_at - now()))))::int AS wait`;
   // Иногда чистим старые записи, чтобы таблицы не росли
   if (Math.random() < 0.02) {
-    await sql`DELETE FROM rate_limits WHERE reset_at < now() - interval '1 day'`;
-    await sql`DELETE FROM email_codes WHERE created_at < now() - interval '2 days'`;
-    await sql`DELETE FROM sessions WHERE expires_at < now()`;
+    await sql`DELETE FROM ch_rate_limits WHERE reset_at < now() - interval '1 day'`;
+    await sql`DELETE FROM ch_email_codes WHERE created_at < now() - interval '2 days'`;
+    await sql`DELETE FROM ch_sessions WHERE expires_at < now()`;
   }
   if (rows[0].count > limit) {
     const w = Number(rows[0].wait) || windowSec;
@@ -97,7 +97,7 @@ export function safeEqual(a, b) {
 
 export async function audit(actor, action, meta, ip) {
   try {
-    await sql`INSERT INTO audit_log (actor, action, meta, ip) VALUES (${actor}, ${action}, ${JSON.stringify(meta || {})}::jsonb, ${ip || null})`;
+    await sql`INSERT INTO ch_audit_log (actor, action, meta, ip) VALUES (${actor}, ${action}, ${JSON.stringify(meta || {})}::jsonb, ${ip || null})`;
   } catch (e) {
     console.error('audit failed', e.message);
   }

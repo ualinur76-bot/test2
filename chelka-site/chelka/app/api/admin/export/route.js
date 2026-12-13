@@ -19,7 +19,7 @@ export async function GET(req) {
 
   const rows = await sql`
     SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, created_at
-    FROM bookings ORDER BY day DESC, slot DESC LIMIT 5000`;
+    FROM ch_bookings ORDER BY day DESC, slot DESC LIMIT 5000`;
   const head = ['ID', 'Дата', 'Время', 'Клиент', 'Телефон', 'Услуги', 'Сумма', 'Мастер', 'Статус', 'Создано'];
   const lines = rows.map((r) =>
     [r.id, r.day, r.slot, r.name, r.phone, r.services.map((id) => serviceById(id)?.name || id).join('; '), r.total,

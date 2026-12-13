@@ -19,7 +19,7 @@ export const POST = handler(async (req) => {
   await rateLimit(`login:ip:${ip}`, 20, 300);
   await rateLimit(`login:mail:${email}`, 8, 300);
 
-  const [user] = await sql`SELECT id, password_hash FROM users WHERE email = ${email}`;
+  const [user] = await sql`SELECT id, password_hash FROM ch_users WHERE email = ${email}`;
   const ok = await verifyPassword(password, user?.password_hash);
   if (!ok) {
     await audit(email, 'user.login_failed', {}, ip);

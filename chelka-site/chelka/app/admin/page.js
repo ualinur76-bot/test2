@@ -48,24 +48,24 @@ export default async function AdminPage({ searchParams }) {
       count(*) FILTER (WHERE status = 'new') AS fresh,
       count(*) FILTER (WHERE day BETWEEN ${today}::date AND ${today}::date + 6 AND status IN ('new','confirmed')) AS week,
       coalesce(sum(total) FILTER (WHERE day BETWEEN ${today}::date AND ${today}::date + 6 AND status IN ('new','confirmed')), 0) AS week_sum
-    FROM bookings`;
-  const [ustats] = await sql`SELECT count(*) AS total, count(*) FILTER (WHERE created_at > now() - interval '7 days') AS week FROM users`;
+    FROM ch_bookings`;
+  const [ustats] = await sql`SELECT count(*) AS total, count(*) FILTER (WHERE created_at > now() - interval '7 days') AS week FROM ch_users`;
 
   let rows;
   if (q) {
-    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM bookings
+    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM ch_bookings
       WHERE phone ILIKE ${qLike} OR name ILIKE ${qLike} ORDER BY day DESC, slot DESC LIMIT 100`;
   } else if (tab === 'new') {
-    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM bookings
+    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM ch_bookings
       WHERE status = 'new' ORDER BY day, slot LIMIT 200`;
   } else if (tab === 'today') {
-    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM bookings
+    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM ch_bookings
       WHERE day = ${today}::date ORDER BY slot LIMIT 200`;
   } else if (tab === 'upcoming') {
-    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM bookings
+    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM ch_bookings
       WHERE day >= ${today}::date AND status IN ('new','confirmed') ORDER BY day, slot LIMIT 200`;
   } else {
-    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM bookings
+    rows = await sql`SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, comment, user_id FROM ch_bookings
       ORDER BY created_at DESC LIMIT 200`;
   }
 
@@ -83,10 +83,10 @@ export default async function AdminPage({ searchParams }) {
     registered: Boolean(r.user_id),
   }));
 
-  const load = await sql`SELECT master_id, count(*) AS n, coalesce(sum(duration),0) AS mins FROM bookings
+  const load = await sql`SELECT master_id, count(*) AS n, coalesce(sum(duration),0) AS mins FROM ch_bookings
     WHERE day = ${today}::date AND status IN ('new','confirmed','done') GROUP BY master_id`;
-  const users = await sql`SELECT email, name, google_sub IS NOT NULL AS google, created_at, last_login_at FROM users ORDER BY created_at DESC LIMIT 30`;
-  const log = await sql`SELECT actor, action, ip, created_at FROM audit_log ORDER BY created_at DESC LIMIT 30`;
+  const users = await sql`SELECT email, name, google_sub IS NOT NULL AS google, created_at, last_login_at FROM ch_users ORDER BY created_at DESC LIMIT 30`;
+  const log = await sql`SELECT actor, action, ip, created_at FROM ch_audit_log ORDER BY created_at DESC LIMIT 30`;
 
   return (
     <div className="admin">

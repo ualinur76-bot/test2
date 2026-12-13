@@ -19,7 +19,7 @@ export default async function AccountPage() {
 
   const rows = await sql`
     SELECT id, day::text AS day, slot, services, total, master_id, status
-    FROM bookings WHERE user_id = ${u.id}
+    FROM ch_bookings WHERE user_id = ${u.id}
     ORDER BY day DESC, slot DESC LIMIT 50`;
   const today = nowInTz().day;
   const list = rows.map((r) => ({

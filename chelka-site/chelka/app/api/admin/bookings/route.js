@@ -17,7 +17,7 @@ export const PATCH = handler(async (req) => {
   if (!Number.isSafeInteger(id) || id <= 0 || !STATUSES.includes(status)) return fail('Неверные данные');
 
   try {
-    const rows = await sql`UPDATE bookings SET status = ${status} WHERE id = ${id} RETURNING id`;
+    const rows = await sql`UPDATE ch_bookings SET status = ${status} WHERE id = ${id} RETURNING id`;
     if (!rows.length) return fail('Запись не найдена', 404);
   } catch (e) {
     if (e.code === '23505') return fail('На это время уже есть другая запись', 409);

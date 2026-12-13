@@ -17,7 +17,7 @@ export const POST = handler(async (req) => {
 
   const today = nowInTz().day;
   const rows = await sql`
-    UPDATE bookings SET status = 'cancelled'
+    UPDATE ch_bookings SET status = 'cancelled'
     WHERE id = ${id} AND user_id = ${s.user.id} AND status IN ('new', 'confirmed') AND day >= ${today}::date
     RETURNING id`;
   if (!rows.length) return fail('Эту запись нельзя отменить');

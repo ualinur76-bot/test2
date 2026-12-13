@@ -28,17 +28,17 @@ export const POST = handler(async (req) => {
   const name = cleanName(body.name) || null;
 
   const [user] = await sql`
-    INSERT INTO users (email, name, password_hash, password_changed_at)
+    INSERT INTO ch_users (email, name, password_hash, password_changed_at)
     VALUES (${email}, ${name}, ${hash}, now())
     ON CONFLICT (email) DO UPDATE SET
       password_hash = EXCLUDED.password_hash,
       password_changed_at = now(),
-      name = COALESCE(users.name, EXCLUDED.name)
+      name = COALESCE(ch_users.name, EXCLUDED.name)
     RETURNING id, (xmax = 0) AS created`;
   const userId = Number(user.id);
 
   // После смены пароля выходим со всех других устройств
-  if (purpose === 'reset') await sql`DELETE FROM sessions WHERE user_id = ${userId}`;
+  if (purpose === 'reset') await sql`DELETE FROM ch_sessions WHERE user_id = ${userId}`;
   await createSession(userId);
   await audit(email, purpose === 'reset' ? 'user.password_reset' : 'user.register', { via: 'email' }, ip);
   return json({ ok: true });

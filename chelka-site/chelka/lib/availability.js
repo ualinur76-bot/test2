@@ -5,7 +5,7 @@ import { allSlots, toMin, nowInTz } from './slots';
 
 async function busyMap(day) {
   const rows = await sql`
-    SELECT master_id, slot, duration FROM bookings
+    SELECT master_id, slot, duration FROM ch_bookings
     WHERE day = ${day} AND status IN ('new', 'confirmed')`;
   const busy = {};
   for (const r of rows) {

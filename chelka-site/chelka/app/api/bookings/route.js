@@ -43,7 +43,7 @@ export const POST = handler(async (req) => {
   let row;
   try {
     const rows = await sql`
-      INSERT INTO bookings (user_id, name, phone, services, total, duration, master_id, day, slot, comment, ip)
+      INSERT INTO ch_bookings (user_id, name, phone, services, total, duration, master_id, day, slot, comment, ip)
       VALUES (${userId}, ${name}, ${phone}, ${ids}, ${price}, ${dur}, ${masterId}, ${day}, ${slot}, ${comment}, ${ip})
       RETURNING id`;
     row = rows[0];
@@ -52,7 +52,7 @@ export const POST = handler(async (req) => {
     throw e;
   }
 
-  if (userId) await sql`UPDATE users SET phone = ${phone}, name = COALESCE(name, ${name}) WHERE id = ${userId}`;
+  if (userId) await sql`UPDATE ch_users SET phone = ${phone}, name = COALESCE(name, ${name}) WHERE id = ${userId}`;
   await audit(session?.user.email || phone, 'booking.create', { id: Number(row.id) }, ip);
 
   const info = {

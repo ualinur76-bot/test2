@@ -30,7 +30,7 @@ export const POST = handler(async (req) => {
   await rateLimit(`send:mailh:${email}`, 10, 3600);
   await rateLimit(`send:ip:${ip}`, 20, 600);
 
-  const [user] = await sql`SELECT id, password_hash FROM users WHERE email = ${email}`;
+  const [user] = await sql`SELECT id, password_hash FROM ch_users WHERE email = ${email}`;
   if (purpose === 'register' && user?.password_hash) {
     return fail('С этой почтой уже есть аккаунт. Войдите или восстановите пароль', 409);
   }
