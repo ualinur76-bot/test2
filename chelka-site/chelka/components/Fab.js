@@ -5,7 +5,14 @@ import { SALON } from '@/lib/catalog';
 
 export default function Fab() {
   const [open, setOpen] = useState(false);
+  const [tip, setTip] = useState(true);
   const ref = useRef(null);
+
+  // Подсказка исчезает через 6 секунд, чтобы не закрывать кнопки на странице
+  useEffect(() => {
+    const t = setTimeout(() => setTip(false), 6000);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -23,7 +30,7 @@ export default function Fab() {
           <a href={SALON.phoneHref}>Позвонить</a>
         </div>
       ) : (
-        <div className="fab-tip">Тут отвечаем в 3 раза быстрее</div>
+        tip && <div className="fab-tip">Тут отвечаем в 3 раза быстрее</div>
       )}
       <button type="button" className="fab-btn" aria-expanded={open} aria-label="Написать или позвонить" onClick={() => setOpen((v) => !v)}>
         {open ? (

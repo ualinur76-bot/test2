@@ -45,7 +45,7 @@ export function middleware(req) {
     : NextResponse.next({ request: { headers: reqHeaders } });
 
   res.headers.set('Content-Security-Policy', csp);
-  if (rewrite || pathname === '/admin' || pathname.startsWith('/account') || pathname.startsWith('/login')) {
+  if (rewrite || pathname === '/admin' || pathname.startsWith('/account') || pathname.startsWith('/login') || pathname.startsWith('/register')) {
     res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     res.headers.set('Cache-Control', 'no-store');
   }

@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 
 // Вход через Google по протоколу OAuth 2.0 с PKCE и проверкой state
 export async function GET(req) {
-  if (!process.env.GOOGLE_CLIENT_ID) return NextResponse.redirect(new URL('/login?error=google', req.url));
+  if (!process.env.GOOGLE_CLIENT_ID) return NextResponse.redirect(new URL('/login?error=google&why=config', req.url));
 
   const state = crypto.randomBytes(24).toString('base64url');
   const verifier = crypto.randomBytes(48).toString('base64url');

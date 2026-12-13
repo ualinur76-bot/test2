@@ -5,7 +5,7 @@ import { getPublicUser } from '@/lib/session';
 import { photo } from '@/lib/catalog';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Вход и регистрация', robots: { index: false } };
+export const metadata = { title: 'Вход', robots: { index: false } };
 
 export default async function LoginPage({ searchParams }) {
   if (await getPublicUser()) redirect('/account');
@@ -19,9 +19,9 @@ export default async function LoginPage({ searchParams }) {
         </div>
         <div className="auth-box">
           <div className="auth-card">
-            <h1>Вход и регистрация</h1>
+            <h1>Вход</h1>
             <p className="muted" style={{ marginTop: 6 }}>Без пароля: пришлём код на почту</p>
-            <LoginForm googleError={sp?.error === 'google'} />
+            <LoginForm googleError={sp?.error === 'google'} why={typeof sp?.why === 'string' ? sp.why : ''} />
           </div>
         </div>
       </main>

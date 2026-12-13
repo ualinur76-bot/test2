@@ -24,9 +24,14 @@ export default function Header({ user, landing = false }) {
               {user.avatar ? <img src={user.avatar} alt="" referrerPolicy="no-referrer" /> : initial}
             </a>
           ) : (
-            <a href="/login" className="btn btn-sm btn-soft">
-              Войти
-            </a>
+            <>
+              <a href="/login" className="btn btn-sm btn-ghost">
+                Войти
+              </a>
+              <a href="/register" className="btn btn-sm btn-soft">
+                Регистрация
+              </a>
+            </>
           )}
         </div>
       </div>

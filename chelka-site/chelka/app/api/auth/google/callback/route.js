@@ -9,7 +9,8 @@ export async function GET(req) {
   const base = siteUrl(req);
   const fail = (why) => {
     console.error('google auth:', why);
-    const r = NextResponse.redirect(`${base}/login?error=google`);
+    const code = ['state', 'token', 'userinfo', 'email'].includes(why) ? why : 'server';
+    const r = NextResponse.redirect(`${base}/login?error=google&why=${code}`);
     r.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
     return r;
   };
@@ -34,17 +35,18 @@ export async function GET(req) {
         code_verifier: verifier,
       }),
     });
-    if (!tokenRes.ok) return fail(`token ${tokenRes.status}`);
+    if (!tokenRes.ok) console.error('google token', tokenRes.status, (await tokenRes.text()).slice(0, 300));
+      return fail('token');
     const { access_token } = await tokenRes.json();
 
     const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
       headers: { Authorization: `Bearer ${access_token}` },
     });
-    if (!infoRes.ok) return fail(`userinfo ${infoRes.status}`);
+    if (!infoRes.ok) return fail('userinfo');
     const info = await infoRes.json();
 
     const email = normEmail(info.email);
-    if (!email || info.email_verified !== true || !info.sub) return fail('email not verified');
+    if (!email || info.email_verified !== true || !info.sub) return fail('email');
 
     const avatar = typeof info.picture === 'string' && info.picture.startsWith('https://') ? info.picture.slice(0, 500) : null;
     const user = await upsertUser({ email, name: cleanName(info.name), googleSub: String(info.sub), avatar });
@@ -55,6 +57,7 @@ export async function GET(req) {
     res.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
     return res;
   } catch (e) {
-    return fail(e.message);
+    console.error('google callback', e);
+    return fail('server');
   }
 }

@@ -4,14 +4,24 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { normEmail } from '@/lib/validate';
 
-export default function LoginForm({ googleError }) {
+const GOOGLE_ERRORS = {
+  config: 'Вход через Google ещё не настроен: в Vercel нет GOOGLE_CLIENT_ID',
+  state: 'Сессия входа устарела. Нажмите «Продолжить с Google» ещё раз',
+  token: 'Google не принял ключи сайта. Проверьте GOOGLE_CLIENT_SECRET и адрес возврата в Google Console',
+  userinfo: 'Google не отдал данные профиля. Попробуйте ещё раз',
+  email: 'Почта в этом Google-аккаунте не подтверждена',
+  server: 'Сайт не смог сохранить вход: проверьте подключение базы данных',
+};
+
+export default function LoginForm({ googleError, why, mode = 'login' }) {
+  const register = mode === 'register';
   const [step, setStep] = useState('email');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [consent, setConsent] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(googleError ? 'Не получилось войти через Google. Попробуйте ещё раз или войдите по почте' : '');
+  const [error, setError] = useState(googleError ? GOOGLE_ERRORS[why] || 'Не получилось войти через Google. Попробуйте ещё раз или войдите по почте' : '');
   const [wait, setWait] = useState(0);
 
   useEffect(() => {
@@ -23,6 +33,7 @@ export default function LoginForm({ googleError }) {
   async function sendCode(e) {
     e?.preventDefault();
     setError('');
+    if (register && name.trim().length < 2) return setError('Введите имя');
     if (!normEmail(email)) return setError('Проверьте адрес почты');
     if (!consent) return setError('Нужно согласие на обработку данных');
     setBusy(true);
@@ -60,7 +71,7 @@ export default function LoginForm({ googleError }) {
         <label className="sr-only" htmlFor="code">Код из письма</label>
         <input id="code" className="input code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" autoFocus />
         <button type="submit" className="btn btn-block" disabled={busy}>
-          {busy ? 'Проверяем…' : 'Войти'}
+          {busy ? 'Проверяем…' : register ? 'Создать аккаунт' : 'Войти'}
         </button>
         {error && <p className="error" role="alert">{error}</p>}
         <p className="muted">
@@ -87,14 +98,16 @@ export default function LoginForm({ googleError }) {
           <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
           <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
         </svg>
-        Продолжить с Google
+        {register ? 'Зарегистрироваться через Google' : 'Войти через Google'}
       </a>
       <div className="divider">или по почте</div>
       <form className="stack" onSubmit={sendCode} noValidate>
-        <div className="field">
-          <label htmlFor="name">Имя</label>
-          <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" maxLength={60} placeholder="Как к вам обращаться" />
-        </div>
+        {register && (
+          <div className="field">
+            <label htmlFor="name">Имя</label>
+            <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" maxLength={60} placeholder="Как к вам обращаться" />
+          </div>
+        )}
         <div className="field">
           <label htmlFor="email">Почта</label>
           <input id="email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="name@gmail.com" />
@@ -110,6 +123,12 @@ export default function LoginForm({ googleError }) {
         </button>
         {error && <p className="error" role="alert">{error}</p>}
       </form>
+      <p className="muted" style={{ marginTop: 18 }}>
+        {register ? 'Уже есть аккаунт? ' : 'Нет аккаунта? '}
+        <a href={register ? '/login' : '/register'} className="link">
+          {register ? 'Войти' : 'Зарегистрироваться'}
+        </a>
+      </p>
     </>
   );
 }
