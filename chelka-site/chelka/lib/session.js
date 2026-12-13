@@ -80,6 +80,14 @@ export async function destroySession() {
 }
 
 export async function upsertUser({ email, name, googleSub, avatar }) {
+  // Сначала ищем по Google-аккаунту: так вход работает, даже если почта в Google поменялась
+  if (googleSub) {
+    const found = await sql`SELECT id FROM users WHERE google_sub = ${googleSub}`;
+    if (found.length) {
+      await sql`UPDATE users SET avatar = COALESCE(${avatar || null}, avatar), name = COALESCE(name, ${name || null}) WHERE id = ${found[0].id}`;
+      return { id: Number(found[0].id), created: false };
+    }
+  }
   const rows = await sql`
     INSERT INTO users (email, name, google_sub, avatar)
     VALUES (${email}, ${name || null}, ${googleSub || null}, ${avatar || null})
@@ -88,5 +96,5 @@ export async function upsertUser({ email, name, googleSub, avatar }) {
       google_sub = COALESCE(users.google_sub, EXCLUDED.google_sub),
       avatar = COALESCE(EXCLUDED.avatar, users.avatar)
     RETURNING id, (xmax = 0) AS created`;
-  return { id: Number(rows[0].id), created: rows[0].created };
+  return { id: Number(rows[0].id), created: Boolean(rows[0].created) };
 }
