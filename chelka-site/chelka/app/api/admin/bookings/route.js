@@ -1,6 +1,6 @@
 import { handler, readJson, json, fail, audit, ipOf } from '@/lib/http';
 import { sql } from '@/lib/db';
-import { getSession } from '@/lib/session';
+import { getAdminSession } from '@/lib/admin';
 
 export const runtime = 'nodejs';
 
@@ -8,9 +8,9 @@ const STATUSES = ['new', 'confirmed', 'done', 'cancelled', 'no_show'];
 
 export const PATCH = handler(async (req) => {
   const body = await readJson(req);
-  const s = await getSession();
+  const s = await getAdminSession();
   // Для посторонних админки не существует: 404 вместо 403
-  if (!s?.isAdmin || !s.adminVerified) return fail('Not found', 404);
+  if (!s) return fail('Not found', 404);
 
   const id = Number(body.id);
   const status = String(body.status || '');
@@ -23,6 +23,6 @@ export const PATCH = handler(async (req) => {
     if (e.code === '23505') return fail('На это время уже есть другая запись', 409);
     throw e;
   }
-  await audit(s.user.email, 'admin.booking_status', { id, status }, ipOf(req));
+  await audit(s.email, 'admin.booking_status', { id, status }, ipOf(req));
   return json({ ok: true });
 });

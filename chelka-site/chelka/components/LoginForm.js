@@ -12,6 +12,7 @@ const GOOGLE_ERRORS = {
   email: 'Почта в этом Google-аккаунте не подтверждена',
   server: 'Сайт не смог сохранить вход: проверьте подключение базы данных',
   denied: 'Вход через Google отменён',
+  reserved: 'Эта почта используется для админ-панели. Для записи войдите с другой почтой',
   rate: 'Слишком много попыток входа. Подождите пару минут и попробуйте снова',
   session: 'Google пустил, но сайт не смог сохранить вход. Напишите разработчику код ошибки из адреса страницы',
 };
@@ -23,9 +24,9 @@ const GOOGLE_CODES = {
   unauthorized_client: 'Этот клиент Google не разрешён для входа на сайт',
 };
 
-function GoogleButton({ label }) {
+function GoogleButton({ label, register = false }) {
   return (
-    <a href="/api/auth/google" className="google">
+    <a href={register ? '/api/auth/google?mode=register' : '/api/auth/google'} className="google">
       <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
         <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
         <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
@@ -83,10 +84,13 @@ function Login({ initialError }) {
           <input id="email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="name@gmail.com" />
         </div>
         <div className="field">
-          <label htmlFor="password" style={{ display: 'flex', justifyContent: 'space-between' }}>
-            Пароль <a href="/reset" className="link" style={{ fontSize: 13 }}>Забыли пароль?</a>
-          </label>
+          <label htmlFor="password">Пароль</label>
           <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Ваш пароль" />
+          <div style={{ textAlign: 'right', marginTop: 8 }}>
+            <a href="/reset" className="link" style={{ fontSize: 14 }}>
+              Забыли пароль?
+            </a>
+          </div>
         </div>
         <button type="submit" className="btn btn-block" disabled={busy}>
           {busy ? 'Входим…' : 'Войти'}
@@ -101,7 +105,7 @@ function Login({ initialError }) {
 }
 
 // ===== Регистрация и сброс: почта → код → пароль =====
-function CodeFlow({ mode }) {
+function CodeFlow({ mode, initialError = '' }) {
   const register = mode === 'register';
   const [step, setStep] = useState('email');
   const [name, setName] = useState('');
@@ -112,7 +116,7 @@ function CodeFlow({ mode }) {
   const [password2, setPassword2] = useState('');
   const [consent, setConsent] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
   const [wait, setWait] = useState(0);
 
   useEffect(() => {
@@ -167,29 +171,17 @@ function CodeFlow({ mode }) {
     });
   };
 
-  const steps = ['email', 'code', 'password'];
-  const idx = steps.indexOf(step);
-
   return (
     <>
       {register && step === 'email' && (
         <>
-          <GoogleButton label="Зарегистрироваться через Google" />
+          <GoogleButton label="Зарегистрироваться через Google" register />
           <div className="divider">или по почте</div>
         </>
       )}
 
-      <div className="chips" style={{ margin: '20px 0 16px' }} aria-label="Шаги">
-        {['Почта', 'Код из письма', 'Пароль'].map((t, i) => (
-          <span key={t} className={`pill${i === idx ? ' on' : ''}`} style={{ height: 30, fontSize: 13, opacity: i > idx ? 0.5 : 1 }}>
-            {i < idx ? '✓ ' : `${i + 1}. `}
-            {t}
-          </span>
-        ))}
-      </div>
-
       {step === 'email' && (
-        <form className="stack" onSubmit={sendCode} noValidate>
+        <form className="stack" onSubmit={sendCode} noValidate style={{ marginTop: register ? 0 : 24 }}>
           {register && (
             <div className="field">
               <label htmlFor="name">Имя</label>
@@ -216,7 +208,7 @@ function CodeFlow({ mode }) {
       )}
 
       {step === 'code' && (
-        <form className="stack" onSubmit={verify} noValidate>
+        <form className="stack" onSubmit={verify} noValidate style={{ marginTop: 24 }}>
           <p className="muted">
             Отправили код на <b style={{ color: 'var(--text)' }}>{email}</b>. Проверьте и папку «Спам»
           </p>
@@ -237,7 +229,7 @@ function CodeFlow({ mode }) {
       )}
 
       {step === 'password' && (
-        <form className="stack" onSubmit={save} noValidate>
+        <form className="stack" onSubmit={save} noValidate style={{ marginTop: 24 }}>
           <p className="muted">Почта подтверждена. {register ? 'Придумайте пароль для входа' : 'Придумайте новый пароль'}</p>
           <input type="email" value={email} autoComplete="username" readOnly hidden />
           <div className="field">
@@ -265,7 +257,10 @@ function CodeFlow({ mode }) {
 }
 
 export default function LoginForm({ mode = 'login', googleError, why, g }) {
-  if (mode === 'register' || mode === 'reset') return <CodeFlow mode={mode} />;
+  if (mode === 'register' || mode === 'reset') {
+    const exists = why === 'exists' ? 'Аккаунт с этой почтой уже есть. Нажмите «Войти» внизу' : '';
+    return <CodeFlow mode={mode} initialError={exists} />;
+  }
   const initial = googleError ? GOOGLE_CODES[g] || GOOGLE_ERRORS[why] || 'Не получилось войти через Google. Попробуйте ещё раз' : '';
   return <Login initialError={initial} />;
 }

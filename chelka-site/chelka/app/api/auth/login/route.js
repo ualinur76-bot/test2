@@ -1,7 +1,7 @@
 import { handler, readJson, rateLimit, ipOf, json, fail, audit } from '@/lib/http';
 import { normEmail } from '@/lib/validate';
 import { verifyPassword } from '@/lib/password';
-import { createSession } from '@/lib/session';
+import { createSession, isAdminEmail } from '@/lib/session';
 import { sql } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -19,7 +19,7 @@ export const POST = handler(async (req) => {
   await rateLimit(`login:ip:${ip}`, 20, 300);
   await rateLimit(`login:mail:${email}`, 8, 300);
 
-  const [user] = await sql`SELECT id, password_hash FROM ch_users WHERE email = ${email}`;
+  const [user] = isAdminEmail(email) ? [] : await sql`SELECT id, password_hash FROM ch_users WHERE email = ${email}`;
   const ok = await verifyPassword(password, user?.password_hash);
   if (!ok) {
     await audit(email, 'user.login_failed', {}, ip);

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
-import { getSession } from '@/lib/session';
+import { getAdminSession } from '@/lib/admin';
 import { audit, ipOf } from '@/lib/http';
 import { masterById, serviceById } from '@/lib/catalog';
 
@@ -14,8 +14,8 @@ const cell = (v) => {
 };
 
 export async function GET(req) {
-  const s = await getSession();
-  if (!s?.isAdmin || !s.adminVerified) return new NextResponse('Not found', { status: 404 });
+  const s = await getAdminSession();
+  if (!s) return new NextResponse('Not found', { status: 404 });
 
   const rows = await sql`
     SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, created_at
@@ -25,7 +25,7 @@ export async function GET(req) {
     [r.id, r.day, r.slot, r.name, r.phone, r.services.map((id) => serviceById(id)?.name || id).join('; '), r.total,
       masterById(r.master_id)?.name || r.master_id, r.status, new Date(r.created_at).toISOString()].map(cell).join(','),
   );
-  await audit(s.user.email, 'admin.export', { rows: rows.length }, ipOf(req));
+  await audit(s.email, 'admin.export', { rows: rows.length }, ipOf(req));
   return new NextResponse(`﻿${[head.map(cell).join(','), ...lines].join('\r\n')}`, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

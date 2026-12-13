@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { safeEqual, audit, ipOf, rateLimit, siteUrl, HttpError } from '@/lib/http';
 import { normEmail, cleanName } from '@/lib/validate';
-import { createSession, upsertUser } from '@/lib/session';
+import { createSession, upsertUser, isAdminEmail } from '@/lib/session';
+import { sql } from '@/lib/db';
 import { googleCreds } from '@/lib/google';
 
 export const runtime = 'nodejs';
@@ -10,7 +11,7 @@ export async function GET(req) {
   const base = siteUrl(req);
   const fail = (why, g = '') => {
     console.error('google auth:', why, g);
-    const code = ['state', 'token', 'userinfo', 'email', 'denied', 'rate', 'session'].includes(why) ? why : 'server';
+    const code = ['state', 'token', 'userinfo', 'email', 'denied', 'rate', 'session', 'reserved'].includes(why) ? why : 'server';
     const gq = /^[a-z0-9_]{2,40}$/.test(g) ? `&g=${g}` : '';
     const r = NextResponse.redirect(`${base}/login?error=google&why=${code}${gq}`);
     r.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
@@ -23,7 +24,7 @@ export async function GET(req) {
     if (params.get('error')) return fail('denied', String(params.get('error')).slice(0, 40));
     const code = params.get('code');
     const state = params.get('state');
-    const [savedState, verifier] = (req.cookies.get('g_oauth')?.value || '').split('.');
+    const [savedState, verifier, mode] = (req.cookies.get('g_oauth')?.value || '').split('.');
     if (!code || !state || !savedState || !verifier || !safeEqual(state, savedState)) return fail('state');
 
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -57,6 +58,17 @@ export async function GET(req) {
 
     const email = normEmail(info.email);
     if (!email || info.email_verified !== true || !info.sub) return fail('email');
+    if (isAdminEmail(email)) return fail('reserved');
+
+    // Регистрация через Google, а аккаунт уже есть: отправляем на вход
+    if (mode === 'register') {
+      const found = await sql`SELECT id FROM ch_users WHERE email = ${email} OR google_sub = ${String(info.sub)} LIMIT 1`;
+      if (found.length) {
+        const r = NextResponse.redirect(`${base}/register?error=exists`);
+        r.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
+        return r;
+      }
+    }
 
     const avatar = typeof info.picture === 'string' && info.picture.startsWith('https://') ? info.picture.slice(0, 500) : null;
     let user;

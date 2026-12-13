@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { dbStatus } from '@/lib/db';
 import { googleCheck } from '@/lib/google';
 import { smtpStatus } from '@/lib/mail';
+import { adminPasswordSet } from '@/lib/admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,7 @@ export async function GET() {
       gmail_login: gmailPass ? await smtpStatus() : 'нет пароля',
       ADMIN_EMAILS: has('ADMIN_EMAILS'),
       ADMIN_PATH: has('ADMIN_PATH'),
+      ADMIN_PASSWORD: adminPasswordSet() ? 'есть' : 'НЕТ или короче 10 символов',
     },
     { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } },
   );

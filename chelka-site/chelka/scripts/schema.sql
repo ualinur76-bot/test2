@@ -56,6 +56,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS ch_bookings_slot_uniq ON ch_bookings(master_id
 CREATE INDEX IF NOT EXISTS ch_bookings_day_idx ON ch_bookings(day);
 CREATE INDEX IF NOT EXISTS ch_bookings_user_idx ON ch_bookings(user_id);
 
+CREATE TABLE IF NOT EXISTS ch_admin_sessions (
+  token_hash TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  ip TEXT,
+  user_agent TEXT
+);
+
 CREATE TABLE IF NOT EXISTS ch_rate_limits (
   key TEXT PRIMARY KEY,
   count INT NOT NULL,

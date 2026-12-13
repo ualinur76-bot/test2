@@ -27,7 +27,8 @@ export async function GET(req) {
   }).toString();
 
   const res = NextResponse.redirect(url);
-  res.cookies.set('g_oauth', `${state}.${verifier}`, {
+  const mode = new URL(req.url).searchParams.get('mode') === 'register' ? 'register' : 'login';
+  res.cookies.set('g_oauth', `${state}.${verifier}.${mode}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',

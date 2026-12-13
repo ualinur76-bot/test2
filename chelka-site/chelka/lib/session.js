@@ -7,7 +7,6 @@ import { sha256 } from './http';
 const PROD = process.env.NODE_ENV === 'production';
 export const COOKIE = PROD ? '__Host-sid' : 'sid';
 const MAX_AGE = 30 * 24 * 3600;
-const ADMIN_WINDOW_MS = 12 * 3600 * 1000;
 
 export function adminEmails() {
   return (process.env.ADMIN_EMAILS || '')
@@ -42,16 +41,13 @@ export async function getSession() {
     const token = (await cookies()).get(COOKIE)?.value;
     if (!token || token.length > 100) return null;
     const rows = await sql`
-      SELECT s.token_hash, s.admin_verified_until, u.id, u.email, u.name, u.phone, u.avatar
+      SELECT s.token_hash, u.id, u.email, u.name, u.phone, u.avatar
       FROM ch_sessions s JOIN ch_users u ON u.id = s.user_id
       WHERE s.token_hash = ${sha256(token)} AND s.expires_at > now()`;
     const r = rows[0];
     if (!r) return null;
-    const isAdmin = isAdminEmail(r.email);
     return {
       tokenHash: r.token_hash,
-      isAdmin,
-      adminVerified: isAdmin && r.admin_verified_until && new Date(r.admin_verified_until) > new Date(),
       user: { id: Number(r.id), email: r.email, name: r.name, phone: r.phone, avatar: r.avatar },
     };
   } catch (e) {
@@ -60,16 +56,11 @@ export async function getSession() {
   }
 }
 
-// Для публичных страниц: только безопасные поля, без признака админа
+// Для публичных страниц: только безопасные поля
 export async function getPublicUser() {
   const s = await getSession();
   if (!s) return null;
   return { name: s.user.name || '', email: s.user.email, phone: s.user.phone || '', avatar: s.user.avatar || '' };
-}
-
-export async function markAdminVerified(tokenHash) {
-  const until = new Date(Date.now() + ADMIN_WINDOW_MS).toISOString();
-  await sql`UPDATE ch_sessions SET admin_verified_until = ${until} WHERE token_hash = ${tokenHash}`;
 }
 
 export async function destroySession() {

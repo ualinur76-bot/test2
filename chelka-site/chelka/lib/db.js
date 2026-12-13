@@ -21,6 +21,9 @@ function ensureSchema() {
       for (const stmt of SCHEMA.split(';').map((s) => s.trim()).filter(Boolean)) {
         await c.query(stmt);
       }
+      // Почта владельца не может быть обычным клиентским аккаунтом: такие аккаунты удаляем
+      const owners = (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+      if (owners.length) await c.query('DELETE FROM ch_users WHERE lower(email) = ANY($1)', [owners]);
     })().catch((e) => {
       ready = null;
       throw e;

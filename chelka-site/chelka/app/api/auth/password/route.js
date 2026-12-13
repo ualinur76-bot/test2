@@ -2,7 +2,7 @@ import { handler, readJson, rateLimit, ipOf, json, fail, audit } from '@/lib/htt
 import { normEmail, cleanName } from '@/lib/validate';
 import { checkTicket } from '@/lib/codes';
 import { hashPassword, passwordProblem } from '@/lib/password';
-import { createSession } from '@/lib/session';
+import { createSession, isAdminEmail } from '@/lib/session';
 import { sql } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -16,7 +16,7 @@ export const POST = handler(async (req) => {
   const purpose = body.purpose === 'reset' ? 'reset' : 'register';
   const email = normEmail(body.email);
   const ticket = String(body.ticket || '');
-  if (!email || ticket.length < 20 || ticket.length > 100) return fail('Подтвердите почту заново');
+  if (!email || isAdminEmail(email) || ticket.length < 20 || ticket.length > 100) return fail('Подтвердите почту заново');
 
   const problem = passwordProblem(body.password, email);
   if (problem) return fail(problem);

@@ -1,12 +1,11 @@
-import { notFound } from 'next/navigation';
-import { getSession } from '@/lib/session';
+import { getAdminSession } from '@/lib/admin';
 import { sql } from '@/lib/db';
 import { nowInTz, dayText } from '@/lib/slots';
 import { serviceById, masterById, fmtPrice, MASTERS } from '@/lib/catalog';
 import { fmtPhone } from '@/lib/validate';
 import AdminGate from '@/components/admin/AdminGate';
 import AdminBookings from '@/components/admin/AdminBookings';
-import LogoutButton from '@/components/LogoutButton';
+import AdminLogout from '@/components/admin/AdminLogout';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Панель управления', robots: { index: false, follow: false } };
@@ -22,16 +21,11 @@ const dt = (v) =>
   v ? new Date(v).toLocaleString('ru-RU', { timeZone: 'Asia/Qyzylorda', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
 
 export default async function AdminPage({ searchParams }) {
-  const s = await getSession();
-  // Посторонний видит обычную 404, как будто страницы нет
-  if (!s?.isAdmin) notFound();
-
-  if (!s.adminVerified) {
-    const [name, domain] = s.user.email.split('@');
-    const masked = `${name.slice(0, 2)}${'•'.repeat(Math.max(2, name.length - 2))}@${domain}`;
+  const s = await getAdminSession();
+  if (!s) {
     return (
       <main className="admin" style={{ display: 'grid', placeItems: 'center', padding: 20 }}>
-        <AdminGate email={masked} />
+        <AdminGate />
       </main>
     );
   }
@@ -93,11 +87,11 @@ export default async function AdminPage({ searchParams }) {
       <div className="admin-top">
         <div className="wrap">
           <b style={{ fontSize: 18 }}>Чёлка · управление</b>
-          <span className="muted hide-m">{s.user.email}</span>
+          <span className="muted hide-m">{s.email}</span>
           <div className="header-right">
             <a href="/" className="mini">Сайт</a>
             <a href="/api/admin/export" className="mini go">Скачать CSV</a>
-            <LogoutButton className="mini" />
+            <AdminLogout />
           </div>
         </div>
       </div>

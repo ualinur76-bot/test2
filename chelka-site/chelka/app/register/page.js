@@ -7,7 +7,8 @@ import { photo } from '@/lib/catalog';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Регистрация', robots: { index: false } };
 
-export default async function RegisterPage() {
+export default async function RegisterPage({ searchParams }) {
+  const sp = await searchParams;
   if (await getPublicUser()) redirect('/account');
   return (
     <>
@@ -20,7 +21,7 @@ export default async function RegisterPage() {
           <div className="auth-card">
             <h1>Регистрация</h1>
             <p className="muted" style={{ marginTop: 6 }}>Аккаунт нужен, чтобы видеть свои записи и отменять их в один клик</p>
-            <LoginForm mode="register" />
+            <LoginForm mode="register" why={sp?.error === 'exists' ? 'exists' : ''} />
           </div>
         </div>
       </main>
