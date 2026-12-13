@@ -57,21 +57,27 @@ export class HttpError extends Error {
 }
 
 // Ограничение частоты: не даёт перебирать коды и засыпать базу заявками
-export async function rateLimit(key, limit, windowSec) {
+export async function rateLimit(name, limit, windowSec) {
+  // Префикс v2: старые блокировки после обновления больше не действуют
+  const key = `v2:${name}`;
   const rows = await sql`
     INSERT INTO rate_limits (key, count, reset_at)
     VALUES (${key}, 1, now() + make_interval(secs => ${windowSec}))
     ON CONFLICT (key) DO UPDATE SET
       count = CASE WHEN rate_limits.reset_at < now() THEN 1 ELSE rate_limits.count + 1 END,
       reset_at = CASE WHEN rate_limits.reset_at < now() THEN now() + make_interval(secs => ${windowSec}) ELSE rate_limits.reset_at END
-    RETURNING count`;
+    RETURNING count, GREATEST(1, CEIL(EXTRACT(EPOCH FROM (reset_at - now()))))::int AS wait`;
   // Иногда чистим старые записи, чтобы таблицы не росли
   if (Math.random() < 0.02) {
     await sql`DELETE FROM rate_limits WHERE reset_at < now() - interval '1 day'`;
     await sql`DELETE FROM email_codes WHERE created_at < now() - interval '2 days'`;
     await sql`DELETE FROM sessions WHERE expires_at < now()`;
   }
-  if (rows[0].count > limit) throw new HttpError('Слишком много попыток. Подождите несколько минут', 429);
+  if (rows[0].count > limit) {
+    const w = Number(rows[0].wait) || windowSec;
+    const text = w < 60 ? `${w} сек` : `${Math.ceil(w / 60)} мин`;
+    throw new HttpError(`Слишком много попыток. Подождите ${text}`, 429);
+  }
 }
 
 export function secret() {

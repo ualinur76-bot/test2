@@ -16,8 +16,8 @@ export const POST = handler(async (req) => {
   const password = typeof body.password === 'string' ? body.password : '';
   if (!email || !password || password.length > 128) return fail(WRONG);
 
-  await rateLimit(`login:ip:${ip}`, 15, 900);
-  await rateLimit(`login:mail:${email}`, 6, 900);
+  await rateLimit(`login:ip:${ip}`, 20, 300);
+  await rateLimit(`login:mail:${email}`, 8, 300);
 
   const [user] = await sql`SELECT id, password_hash FROM users WHERE email = ${email}`;
   const ok = await verifyPassword(password, user?.password_hash);

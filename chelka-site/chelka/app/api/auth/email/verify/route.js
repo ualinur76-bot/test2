@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 export const POST = handler(async (req) => {
   const body = await readJson(req);
   const ip = ipOf(req);
-  await rateLimit(`verify:ip:${ip}`, 20, 900);
+  await rateLimit(`verify:ip:${ip}`, 30, 300);
 
   const code = String(body.code || '').replace(/\D/g, '');
   if (!isCode(code)) return fail('Введите 6 цифр из письма');

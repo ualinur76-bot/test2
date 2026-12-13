@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
 export const POST = handler(async (req) => {
   const body = await readJson(req);
   const ip = ipOf(req);
-  await rateLimit(`password:ip:${ip}`, 10, 900);
+  await rateLimit(`password:ip:${ip}`, 20, 300);
 
   const purpose = body.purpose === 'reset' ? 'reset' : 'register';
   const email = normEmail(body.email);

@@ -18,7 +18,7 @@ export async function GET(req) {
   };
 
   try {
-    await rateLimit(`google:ip:${ipOf(req)}`, 20, 900);
+    await rateLimit(`google:ip:${ipOf(req)}`, 30, 300);
     const params = new URL(req.url).searchParams;
     if (params.get('error')) return fail('denied', String(params.get('error')).slice(0, 40));
     const code = params.get('code');

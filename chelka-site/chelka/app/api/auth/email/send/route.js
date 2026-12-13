@@ -25,8 +25,10 @@ export const POST = handler(async (req) => {
     if (!email) return fail('Проверьте адрес почты');
   }
 
-  await rateLimit(`send:ip:${ip}`, 10, 900);
-  await rateLimit(`send:mail:${email}`, 3, 600);
+  // Новый код на ту же почту не чаще раза в 30 секунд и не больше 10 писем в час
+  await rateLimit(`send:mail30:${email}`, 1, 30);
+  await rateLimit(`send:mailh:${email}`, 10, 3600);
+  await rateLimit(`send:ip:${ip}`, 20, 600);
 
   const [user] = await sql`SELECT id, password_hash FROM users WHERE email = ${email}`;
   if (purpose === 'register' && user?.password_hash) {
