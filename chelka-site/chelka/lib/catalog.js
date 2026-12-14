@@ -1,7 +1,12 @@
-// Каталог услуг и мастеров. Цены, имена и стаж демонстрационные: замените на свои.
+// Начальный каталог: при первом запуске он копируется в базу, дальше услуги и мастеров меняют в админке
 
-export const photo = (id, w = 800) =>
-  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
+// Фото: либо id из Unsplash, либо файл, загруженный в админке (/api/img/...)
+export const photo = (id, w = 800) => {
+  if (!id) return '';
+  if (id.startsWith('/api/img/')) return id;
+  if (/^photo-[\w-]+$/.test(id)) return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
+  return '';
+};
 
 export const SALON = {
   name: 'Чёлка',
@@ -45,9 +50,9 @@ export const SERVICES = [
 ];
 
 export const MASTERS = [
-  { id: 'arman', name: 'Арман', gen: 'Армана', role: 'Барбер', exp: '9 лет стрижёт', note: 'Фейды и классика. Сначала обсуждает форму, потом берёт машинку', cats: ['men', 'beard', 'kids', 'color'], photo: 'photo-1553521041-d168abd31de3' },
-  { id: 'dana', name: 'Дана', gen: 'Даны', role: 'Стилист', exp: '7 лет в профессии', note: 'Женские стрижки и окрашивание. Подскажет форму под ваши волосы', cats: ['women', 'kids', 'color'], photo: 'photo-1629397683830-9805395892e8' },
-  { id: 'timur', name: 'Тимур', gen: 'Тимура', role: 'Барбер', exp: '5 лет стрижёт', note: 'Бороды и бритьё. Спокойно стрижёт детей', cats: ['men', 'beard', 'kids'], photo: 'photo-1771594836586-837aa05be563' },
+  { id: 'arman', name: 'Арман', gen: 'Армана', role: 'Барбер', exp: '9 лет стрижёт', note: 'Фейды и классика. Сначала обсуждает форму, потом берёт машинку', cats: ['men', 'beard', 'kids', 'color'], days: [0, 1, 2, 3, 4, 5, 6], photo: 'photo-1553521041-d168abd31de3' },
+  { id: 'dana', name: 'Дана', gen: 'Даны', role: 'Стилист', exp: '7 лет в профессии', note: 'Женские стрижки и окрашивание. Подскажет форму под ваши волосы', cats: ['women', 'kids', 'color'], days: [0, 1, 2, 3, 4, 5, 6], photo: 'photo-1629397683830-9805395892e8' },
+  { id: 'timur', name: 'Тимур', gen: 'Тимура', role: 'Барбер', exp: '5 лет стрижёт', note: 'Бороды и бритьё. Спокойно стрижёт детей', cats: ['men', 'beard', 'kids'], days: [0, 1, 2, 3, 4, 5, 6], photo: 'photo-1771594836586-837aa05be563' },
 ];
 
 export const GALLERY = [
@@ -59,21 +64,22 @@ export const GALLERY = [
   { id: 'photo-1621605815971-fbc98d665033', cap: 'Инструмент после стерилизации' },
 ];
 
-export const serviceById = (id) => SERVICES.find((s) => s.id === id);
-export const masterById = (id) => MASTERS.find((m) => m.id === id);
+// Помощники работают со списками из базы. Без списка берут начальный каталог
+export const serviceById = (id, list = SERVICES) => list.find((s) => s.id === id);
+export const masterById = (id, list = MASTERS) => list.find((m) => m.id === id);
 
-export function masterCan(master, serviceIds) {
+export function masterCan(master, serviceIds, services = SERVICES) {
   return serviceIds.every((id) => {
-    const s = serviceById(id);
+    const s = serviceById(id, services);
     return s && master.cats.includes(s.cat);
   });
 }
 
-export function totals(serviceIds) {
+export function totals(serviceIds, services = SERVICES) {
   let price = 0;
   let dur = 0;
   for (const id of serviceIds) {
-    const s = serviceById(id);
+    const s = serviceById(id, services);
     if (s) {
       price += s.price;
       dur += s.dur;
@@ -84,3 +90,5 @@ export function totals(serviceIds) {
 
 export const fmtPrice = (n) => `${n.toLocaleString('ru-RU').replace(/ |\s/g, ' ')} ₸`;
 export const fmtDur = (m) => (m < 60 ? `${m} мин` : m % 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m / 60} ч`);
+
+export const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];

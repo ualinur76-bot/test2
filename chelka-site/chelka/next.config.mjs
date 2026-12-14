@@ -15,7 +15,7 @@ const nextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
-      { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
+      { source: '/api/:path((?!img/).*)', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
     ];
   },
 };

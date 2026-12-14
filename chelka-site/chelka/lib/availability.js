@@ -1,24 +1,28 @@
 import 'server-only';
 import { sql } from './db';
-import { MASTERS, HOURS, masterCan } from './catalog';
+import { HOURS, masterCan } from './catalog';
 import { allSlots, toMin, nowInTz } from './slots';
 
-async function busyMap(day) {
+const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay();
+
+async function busyMap(day, excludeId) {
   const rows = await sql`
-    SELECT master_id, slot, duration FROM ch_bookings
+    SELECT id, master_id, start_min, end_min FROM ch_bookings
     WHERE day = ${day} AND status IN ('new', 'confirmed')`;
   const busy = {};
   for (const r of rows) {
+    if (excludeId && Number(r.id) === Number(excludeId)) continue;
     const set = (busy[r.master_id] ||= new Set());
-    for (let t = toMin(r.slot); t < toMin(r.slot) + r.duration; t += 30) set.add(t);
+    for (let t = r.start_min; t < r.end_min; t += 30) set.add(t);
   }
   return busy;
 }
 
-function candidates(masterId, serviceIds) {
-  if (masterId === 'any') return MASTERS.filter((m) => masterCan(m, serviceIds));
-  const m = MASTERS.find((x) => x.id === masterId);
-  return m && masterCan(m, serviceIds) ? [m] : [];
+// Мастера, которые делают все выбранные услуги и работают в этот день
+function candidates(masterId, serviceIds, ctx, day) {
+  const wd = weekday(day);
+  const list = ctx.barbers.filter((m) => m.active !== false && m.days.includes(wd) && masterCan(m, serviceIds, ctx.services));
+  return masterId === 'any' ? list : list.filter((m) => m.id === masterId);
 }
 
 function freeMaster(list, busy, start, dur) {
@@ -28,10 +32,10 @@ function freeMaster(list, busy, start, dur) {
   });
 }
 
-export async function availableSlots(day, masterId, serviceIds, dur) {
-  const list = candidates(masterId, serviceIds);
+export async function availableSlots(day, masterId, serviceIds, dur, ctx, excludeId = null) {
+  const list = candidates(masterId, serviceIds, ctx, day);
   if (!list.length) return [];
-  const busy = await busyMap(day);
+  const busy = await busyMap(day, excludeId);
   const now = nowInTz();
   const minStart = day === now.day ? now.minutes + 30 : -1;
   return allSlots().filter((s) => {
@@ -41,9 +45,13 @@ export async function availableSlots(day, masterId, serviceIds, dur) {
 }
 
 // Возвращает id свободного мастера или null
-export async function pickMaster(day, slot, masterId, serviceIds, dur) {
-  const free = await availableSlots(day, masterId, serviceIds, dur);
-  if (!free.includes(slot)) return null;
-  const busy = await busyMap(day);
-  return freeMaster(candidates(masterId, serviceIds), busy, toMin(slot), dur)?.id || null;
+export async function pickMaster(day, slot, masterId, serviceIds, dur, ctx, excludeId = null) {
+  const list = candidates(masterId, serviceIds, ctx, day);
+  if (!list.length) return null;
+  const start = toMin(slot);
+  const now = nowInTz();
+  if (day === now.day && start < now.minutes + 30) return null;
+  if (start + dur > HOURS.close * 60) return null;
+  const busy = await busyMap(day, excludeId);
+  return freeMaster(list, busy, start, dur)?.id || null;
 }

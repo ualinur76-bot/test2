@@ -28,12 +28,13 @@ export async function GET(req) {
 
   const res = NextResponse.redirect(url);
   const mode = new URL(req.url).searchParams.get('mode') === 'register' ? 'register' : 'login';
-  res.cookies.set('g_oauth', `${state}.${verifier}.${mode}`, {
+  // Отдельная cookie на каждую попытку: вход из двух вкладок сразу не ломает друг друга
+  res.cookies.set(`gs_${state.slice(0, 16)}`, `${state}.${verifier}.${mode}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/api/auth/google',
-    maxAge: 600,
+    maxAge: 1800,
   });
   return res;
 }

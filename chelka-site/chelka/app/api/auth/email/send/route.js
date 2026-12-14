@@ -7,11 +7,11 @@ import { sql } from '@/lib/db';
 
 export const runtime = 'nodejs';
 
-// Код на почту нужен для регистрации и смены пароля
+// Код на почту: регистрация, вход без пароля, смена пароля
 export const POST = handler(async (req) => {
   const body = await readJson(req);
   const ip = ipOf(req);
-  const purpose = ['register', 'reset'].includes(body.purpose) ? body.purpose : null;
+  const purpose = ['register', 'reset', 'login'].includes(body.purpose) ? body.purpose : null;
   if (!purpose) return fail('Неверный запрос');
   const email = normEmail(body.email);
   if (!email) return fail('Проверьте адрес почты');
@@ -23,7 +23,7 @@ export const POST = handler(async (req) => {
 
   // Почта владельца салона служит только для входа в админку
   if (isAdminEmail(email)) {
-    if (purpose === 'reset') return json({ ok: true });
+    if (purpose !== 'register') return json({ ok: true });
     return fail('С этой почтой регистрация недоступна');
   }
 
@@ -32,7 +32,7 @@ export const POST = handler(async (req) => {
     return fail('С этой почтой уже есть аккаунт. Войдите или восстановите пароль', 409);
   }
   // Для сброса не сообщаем, есть ли такая почта: ответ одинаковый, письмо уходит только владельцу аккаунта
-  if (purpose === 'reset' && !user) return json({ ok: true });
+  if ((purpose === 'reset' || purpose === 'login') && !user) return json({ ok: true });
 
   const code = await issueCode(email, purpose, purpose === 'register' ? cleanName(body.name) || null : null);
   await sendCode(email, code, purpose);

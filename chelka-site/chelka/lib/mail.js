@@ -61,7 +61,7 @@ async function send(to, subject, html, text) {
 
 export async function sendCode(to, code, purpose) {
   const admin = purpose === 'admin';
-  const title = admin ? 'Код для входа в админ-панель' : purpose === 'reset' ? 'Код для смены пароля' : 'Код для регистрации';
+  const title = admin ? 'Код для входа в админ-панель' : purpose === 'reset' ? 'Код для смены пароля' : purpose === 'login' ? 'Код для входа на сайт' : 'Код для регистрации';
   const body = `
     <div style="font-size:34px;letter-spacing:8px;font-weight:700;background:#f1f9fd;border-radius:12px;padding:16px;text-align:center">${esc(code)}</div>
     <p style="font-size:14px;color:#55596a">Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, просто удалите письмо${admin || purpose === 'reset' ? '. Если это были не вы, смените пароль' : ''}</p>`;

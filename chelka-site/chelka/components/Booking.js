@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { SERVICES, MASTERS, masterCan, serviceById, totals, fmtPrice, fmtDur, photo, masterById } from '@/lib/catalog';
+import { masterCan, serviceById, totals, fmtPrice, fmtDur, photo, masterById } from '@/lib/catalog';
 import { nextDays, dayLabel } from '@/lib/slots';
 import { maskPhone, normPhone, cleanName } from '@/lib/validate';
 import { api } from '@/lib/api';
 import { useBooking } from './BookingContext';
 
-const QUICK = ['men-cut', 'women-cut', 'kids-cut', 'beard'];
 
 export default function Booking({ user }) {
-  const { picked, setPicked, toggle, master, setMaster } = useBooking();
+  const { picked, setPicked, toggle, master, setMaster, services: SERVICES, barbers: MASTERS } = useBooking();
+  // Быстрый выбор: сначала популярные услуги
+  const quick = useMemo(() => [...SERVICES].sort((a, b) => Number(b.hit) - Number(a.hit)).slice(0, 4), [SERVICES]);
   const [days, setDays] = useState([]);
   const [day, setDay] = useState('');
   const [slot, setSlot] = useState('');
@@ -29,10 +30,17 @@ export default function Booking({ user }) {
     const d = nextDays();
     setDays(d);
     setDay(d[0]);
+    // «Записаться снова» из личного кабинета: услуги и мастер приходят в адресе страницы
+    const q = new URLSearchParams(window.location.search);
+    const ids = (q.get('s') || '').split(',').filter((id) => serviceById(id, SERVICES)).slice(0, 4);
+    if (ids.length) setPicked(ids);
+    const m = q.get('m');
+    if (m && masterById(m, MASTERS)) setMaster(m);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { price, dur } = useMemo(() => totals(picked), [picked]);
-  const masters = useMemo(() => MASTERS.filter((m) => masterCan(m, picked)), [picked]);
+  const { price, dur } = useMemo(() => totals(picked, SERVICES), [picked, SERVICES]);
+  const masters = useMemo(() => MASTERS.filter((m) => masterCan(m, picked, SERVICES)), [picked, MASTERS, SERVICES]);
 
   useEffect(() => {
     setSlot('');
@@ -83,15 +91,27 @@ export default function Booking({ user }) {
       <div className="book success" aria-live="polite">
         <div className="ok">✓</div>
         <h3 className="h2" style={{ fontSize: 26 }}>Вы записаны на {done.dayText}, {done.slot}</h3>
-        <p className="lead">Мастер {done.master} подтвердит запись в течение 10 минут. Если планы изменятся, просто позвоните нам</p>
-        <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 20 }}>
-          {done.loggedIn ? (
+        <p className="lead">Мастер {done.master} подтвердит запись в течение 10 минут</p>
+        {done.loggedIn ? (
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 20 }}>
             <a href="/account" className="btn">Мои записи</a>
-          ) : (
-            <a href="/login" className="btn">Войти и видеть свои записи</a>
-          )}
-          <button type="button" className="btn btn-ghost" onClick={() => setDone(null)}>Записать ещё</button>
-        </div>
+            <button type="button" className="btn btn-ghost" onClick={() => setDone(null)}>Записать ещё</button>
+          </div>
+        ) : (
+          <div className="offer">
+            <b>Создайте аккаунт, чтобы перенести или отменить запись в один клик</b>
+            <p className="muted">Эта запись сама появится в аккаунте. Имя и телефон вводить заново не нужно</p>
+            <a href="/api/auth/google?mode=register" className="google" style={{ marginTop: 14 }}>
+              Продолжить с Google
+            </a>
+            <a href="/register" className="btn btn-soft btn-block" style={{ marginTop: 10 }}>
+              Зарегистрироваться по почте
+            </a>
+            <button type="button" className="link" style={{ marginTop: 14 }} onClick={() => setDone(null)}>
+              Не сейчас
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -104,12 +124,12 @@ export default function Booking({ user }) {
         </div>
         <div className="chips">
           {picked.map((id) => (
-            <button key={id} type="button" className="chip on" onClick={() => toggle(id)} aria-label={`Убрать «${serviceById(id).name}»`}>
-              {serviceById(id).name} <small>{fmtPrice(serviceById(id).price)}</small>
+            <button key={id} type="button" className="chip on" onClick={() => toggle(id)} aria-label={`Убрать «${serviceById(id, SERVICES)?.name}»`}>
+              {serviceById(id, SERVICES)?.name} <small>{fmtPrice(serviceById(id, SERVICES)?.price || 0)}</small>
               <span className="x" aria-hidden="true">×</span>
             </button>
           ))}
-          {(picked.length ? SERVICES.filter((s) => QUICK.includes(s.id) && !picked.includes(s.id)).slice(0, picked.length ? 2 : 4) : QUICK.map(serviceById)).map((s) => (
+          {(picked.length ? quick.filter((s) => !picked.includes(s.id)).slice(0, 2) : quick).map((s) => (
             <button key={s.id} type="button" className="chip" onClick={() => toggle(s.id)}>
               + {s.name}
             </button>
@@ -128,7 +148,7 @@ export default function Booking({ user }) {
           </button>
           {(picked.length ? masters : MASTERS).map((m) => (
             <button key={m.id} type="button" className={`chip${master === m.id ? ' on' : ''}`} onClick={() => setMaster(m.id)}>
-              <img src={photo(m.photo, 80)} alt="" width="30" height="30" />
+              {photo(m.photo, 80) && <img src={photo(m.photo, 80)} alt="" width="30" height="30" />}
               {m.name} <small>{m.role.toLowerCase()}</small>
             </button>
           ))}
@@ -194,7 +214,7 @@ export default function Booking({ user }) {
         {picked.length > 0 && (
           <div className="total">
             <span>
-              {master !== 'any' ? `${masterById(master).name} · ` : ''}
+              {master !== 'any' && masterById(master, MASTERS) ? `${masterById(master, MASTERS).name} · ` : ''}
               {fmtDur(dur)}
             </span>
             <b>{fmtPrice(price)}</b>

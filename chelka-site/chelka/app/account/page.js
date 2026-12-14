@@ -2,35 +2,46 @@ import { redirect } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import AccountBookings from '@/components/AccountBookings';
+import AccountProfile from '@/components/AccountProfile';
 import LogoutButton from '@/components/LogoutButton';
 import { getSession } from '@/lib/session';
 import { sql } from '@/lib/db';
 import { serviceById, masterById, fmtPrice } from '@/lib/catalog';
+import { getServices, getBarbers } from '@/lib/data';
 import { dayText, nowInTz } from '@/lib/slots';
 import { fmtPhone } from '@/lib/validate';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Мои записи', robots: { index: false } };
+export const metadata = { title: 'Личный кабинет', robots: { index: false } };
 
 export default async function AccountPage() {
   const s = await getSession();
   if (!s) redirect('/login');
   const u = s.user;
+  const [services, barbers] = await Promise.all([getServices({ all: true }), getBarbers({ all: true })]);
 
+  // Только записи этого пользователя: фильтр по user_id прямо в запросе
   const rows = await sql`
     SELECT id, day::text AS day, slot, services, total, master_id, status
     FROM ch_bookings WHERE user_id = ${u.id}
-    ORDER BY day DESC, slot DESC LIMIT 50`;
-  const today = nowInTz().day;
-  const list = rows.map((r) => ({
-    id: Number(r.id),
-    when: `${dayText(r.day)}, ${r.slot}`,
-    services: r.services.map((id) => serviceById(id)?.name || id).join(', '),
-    master: masterById(r.master_id)?.name || '',
-    total: fmtPrice(r.total),
-    status: r.status,
-    canCancel: ['new', 'confirmed'].includes(r.status) && r.day >= today,
-  }));
+    ORDER BY day DESC, slot DESC LIMIT 100`;
+  const now = nowInTz();
+  const items = rows.map((r) => {
+    const future = r.day > now.day || (r.day === now.day && r.slot > `${String(Math.floor(now.minutes / 60)).padStart(2, '0')}:${String(now.minutes % 60).padStart(2, '0')}`);
+    const active = ['new', 'confirmed'].includes(r.status);
+    return {
+      id: Number(r.id),
+      when: `${dayText(r.day)}, ${r.slot}`,
+      serviceIds: r.services,
+      services: r.services.map((id) => serviceById(id, services)?.name || id).join(', '),
+      masterId: r.master_id,
+      master: masterById(r.master_id, barbers)?.name || '',
+      total: fmtPrice(r.total),
+      status: r.status,
+      upcoming: active && future,
+      canChange: active && r.day >= now.day,
+    };
+  });
 
   return (
     <>
@@ -47,14 +58,14 @@ export default async function AccountPage() {
             </div>
             <a href="/#booking" className="btn">Новая запись</a>
           </div>
-          <div style={{ marginTop: 24 }}>
-            <AccountBookings items={list} />
-          </div>
-          <div style={{ marginTop: 32 }}>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <a href="/reset" className="btn btn-ghost btn-sm">Сменить пароль</a>
-              <LogoutButton />
-            </div>
+
+          <AccountBookings items={items} />
+
+          <AccountProfile name={u.name || ''} phone={u.phone || ''} />
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 24 }}>
+            <a href="/reset" className="btn btn-ghost btn-sm">Сменить пароль</a>
+            <LogoutButton />
           </div>
         </div>
       </main>

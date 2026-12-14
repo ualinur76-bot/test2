@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { sql, hasDb } from './db';
 import { sha256 } from './http';
+import { claimGuestBookings } from './claim';
 
 const PROD = process.env.NODE_ENV === 'production';
 export const COOKIE = PROD ? '__Host-sid' : 'sid';
@@ -33,6 +34,12 @@ export async function createSession(userId) {
     VALUES (${sha256(token)}, ${userId}, now() + interval '30 days', ${ip}, ${ua})`;
   await sql`UPDATE ch_users SET last_login_at = now() WHERE id = ${userId}`;
   jar.set(COOKIE, token, cookieOpts);
+  // Гостевые записи с этого устройства переходят в аккаунт
+  try {
+    await claimGuestBookings(userId);
+  } catch (e) {
+    console.error('claim', e.message);
+  }
 }
 
 export async function getSession() {

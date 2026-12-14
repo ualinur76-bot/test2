@@ -12,7 +12,7 @@ const GOOGLE_ERRORS = {
   email: 'Почта в этом Google-аккаунте не подтверждена',
   server: 'Сайт не смог сохранить вход: проверьте подключение базы данных',
   denied: 'Вход через Google отменён',
-  reserved: 'Эта почта используется для админ-панели. Для записи войдите с другой почтой',
+  reserved: 'Эта почта занята под админ-панель. Админ-панель открывается по своему адресу, а для записи войдите с другой почтой',
   rate: 'Слишком много попыток входа. Подождите пару минут и попробуйте снова',
   session: 'Google пустил, но сайт не смог сохранить вход. Напишите разработчику код ошибки из адреса страницы',
 };
@@ -52,86 +52,130 @@ function PasswordInput({ id, value, onChange, autoComplete, placeholder = 'Не 
 
 const Err = ({ text }) => (text ? <p className="error" role="alert">{text}</p> : null);
 
-// ===== Вход: почта и пароль или Google =====
+// ===== Вход: Google, пароль или код на почту =====
 function Login({ initialError }) {
+  const [how, setHow] = useState('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [adminCode, setAdminCode] = useState(null);
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
+  const [wait, setWait] = useState(0);
 
-  async function submit(e) {
-    e.preventDefault();
+  useEffect(() => {
+    if (!wait) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  async function run(fn) {
     setError('');
+    setBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  const submitPassword = (e) => {
+    e.preventDefault();
     if (!normEmail(email)) return setError('Проверьте адрес почты');
     if (!password) return setError('Введите пароль');
-    setBusy(true);
-    try {
-      const res = await api('/api/auth/login', { email, password });
-      if (res.admin) {
-        setAdminCode('');
-        setBusy(false);
-        return;
-      }
+    run(async () => {
+      await api('/api/auth/login', { email, password });
       window.location.assign('/account');
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-    }
-  }
+    });
+  };
 
-  async function submitAdmin(e) {
+  const sendCode = (e) => {
+    e?.preventDefault();
+    if (!normEmail(email)) return setError('Проверьте адрес почты');
+    run(async () => {
+      await api('/api/auth/email/send', { email, purpose: 'login' });
+      setCodeSent(true);
+      setWait(30);
+      setBusy(false);
+    });
+  };
+
+  const submitCode = (e) => {
     e.preventDefault();
-    setError('');
-    if (!/^\d{6}$/.test(adminCode)) return setError('Введите 6 цифр из письма');
-    setBusy(true);
-    try {
-      const res = await api('/api/admin/auth', { step: 'code', email, code: adminCode });
-      window.location.assign(res.to || '/');
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-    }
-  }
+    if (!/^\d{6}$/.test(code)) return setError('Введите 6 цифр из письма');
+    run(async () => {
+      await api('/api/auth/email/verify', { email, code, purpose: 'login' });
+      window.location.assign('/account');
+    });
+  };
 
-  if (adminCode !== null) {
-    return (
-      <form className="stack" onSubmit={submitAdmin} noValidate style={{ marginTop: 24 }}>
-        <p className="muted">
-          Вход в админ-панель. Отправили код на <b style={{ color: 'var(--text)' }}>{email}</b>
-        </p>
-        <input className="input code" value={adminCode} onChange={(e) => setAdminCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" autoFocus aria-label="Код из письма" />
-        <button type="submit" className="btn btn-block" disabled={busy}>
-          {busy ? 'Проверяем…' : 'Открыть админ-панель'}
-        </button>
-        <Err text={error} />
-      </form>
-    );
-  }
+  const switchTo = (v) => {
+    setHow(v);
+    setError('');
+    setCodeSent(false);
+    setCode('');
+  };
 
   return (
     <>
       <GoogleButton label="Войти через Google" />
-      <div className="divider">или по почте и паролю</div>
-      <form className="stack" onSubmit={submit} noValidate>
-        <div className="field">
-          <label htmlFor="email">Почта</label>
-          <input id="email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="name@gmail.com" />
-        </div>
-        <div className="field">
-          <label htmlFor="password">Пароль</label>
-          <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Ваш пароль" />
-          <div style={{ textAlign: 'right', marginTop: 8 }}>
-            <a href="/reset" className="link" style={{ fontSize: 14 }}>
-              Забыли пароль?
-            </a>
-          </div>
-        </div>
-        <button type="submit" className="btn btn-block" disabled={busy}>
-          {busy ? 'Входим…' : 'Войти'}
+      <div className="divider">или по почте</div>
+      <div className="seg" role="tablist" aria-label="Способ входа">
+        <button type="button" role="tab" aria-selected={how === 'password'} className={how === 'password' ? 'on' : ''} onClick={() => switchTo('password')}>
+          По паролю
         </button>
-        <Err text={error} />
-      </form>
+        <button type="button" role="tab" aria-selected={how === 'code'} className={how === 'code' ? 'on' : ''} onClick={() => switchTo('code')}>
+          По коду из письма
+        </button>
+      </div>
+
+      {how === 'password' ? (
+        <form className="stack" onSubmit={submitPassword} noValidate>
+          <div className="field">
+            <label htmlFor="email">Почта</label>
+            <input id="email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="name@gmail.com" />
+          </div>
+          <div className="field">
+            <label htmlFor="password">Пароль</label>
+            <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Ваш пароль" />
+            <div style={{ textAlign: 'right', marginTop: 8 }}>
+              <a href="/reset" className="link" style={{ fontSize: 14 }}>
+                Забыли пароль?
+              </a>
+            </div>
+          </div>
+          <button type="submit" className="btn btn-block" disabled={busy}>
+            {busy ? 'Входим…' : 'Войти'}
+          </button>
+          <Err text={error} />
+        </form>
+      ) : !codeSent ? (
+        <form className="stack" onSubmit={sendCode} noValidate>
+          <div className="field">
+            <label htmlFor="email">Почта</label>
+            <input id="email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" placeholder="name@gmail.com" />
+          </div>
+          <button type="submit" className="btn btn-block" disabled={busy}>
+            {busy ? 'Отправляем…' : 'Получить код на почту'}
+          </button>
+          <Err text={error} />
+        </form>
+      ) : (
+        <form className="stack" onSubmit={submitCode} noValidate>
+          <p className="muted">
+            Если аккаунт с почтой <b style={{ color: 'var(--text)' }}>{email}</b> есть, код уже в письме. Проверьте и папку «Спам»
+          </p>
+          <input className="input code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" autoFocus aria-label="Код из письма" />
+          <button type="submit" className="btn btn-block" disabled={busy}>
+            {busy ? 'Проверяем…' : 'Войти'}
+          </button>
+          <Err text={error} />
+          <p className="muted">
+            {wait > 0 ? `Отправить код повторно через ${wait} с` : <button type="button" className="link" onClick={sendCode}>Отправить код ещё раз</button>}
+          </p>
+        </form>
+      )}
       <p className="muted" style={{ marginTop: 18 }}>
         Нет аккаунта? <a href="/register" className="link">Зарегистрироваться</a>
       </p>
@@ -159,6 +203,15 @@ function CodeFlow({ mode, initialError = '' }) {
     const t = setTimeout(() => setWait((w) => w - 1), 1000);
     return () => clearTimeout(t);
   }, [wait]);
+
+  // Имя из записи без аккаунта на этом устройстве: второй раз вводить не нужно
+  useEffect(() => {
+    if (!register) return;
+    fetch('/api/me/guest', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => d?.name && setName((n) => n || d.name))
+      .catch(() => {});
+  }, [register]);
 
   async function run(fn) {
     setError('');

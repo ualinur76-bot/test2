@@ -1,19 +1,20 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CATEGORIES, SERVICES, photo, fmtPrice, fmtDur } from '@/lib/catalog';
+import { CATEGORIES, photo, fmtPrice, fmtDur } from '@/lib/catalog';
 import { useBooking } from './BookingContext';
 import Sheet from './Sheet';
 
 export default function Services() {
-  const { picked, toggle, add, goBook } = useBooking();
-  const [active, setActive] = useState(CATEGORIES[0].id);
+  const { picked, toggle, add, goBook, services: SERVICES } = useBooking();
+  const cats = CATEGORIES.filter((c) => SERVICES.some((s) => s.cat === c.id));
+  const [active, setActive] = useState(cats[0]?.id);
   const [open, setOpen] = useState(null);
   const tabsRef = useRef(null);
 
   // Подсвечиваем вкладку категории, которую человек сейчас листает
   useEffect(() => {
-    const els = CATEGORIES.map((c) => document.getElementById(`cat-${c.id}`)).filter(Boolean);
+    const els = cats.map((c) => document.getElementById(`cat-${c.id}`)).filter(Boolean);
     const io = new IntersectionObserver(
       (entries) => {
         const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
@@ -42,14 +43,14 @@ export default function Services() {
   return (
     <>
       <div className="tabs" ref={tabsRef} role="tablist" aria-label="Категории услуг">
-        {CATEGORIES.map((c) => (
+        {cats.map((c) => (
           <button key={c.id} type="button" data-cat={c.id} role="tab" aria-selected={active === c.id} className={`pill${active === c.id ? ' on' : ''}`} onClick={() => jump(c.id)}>
             {c.title}
           </button>
         ))}
       </div>
 
-      {CATEGORIES.map((c) => (
+      {cats.map((c) => (
         <div key={c.id} id={`cat-${c.id}`} className="cat">
           <h3>{c.title}</h3>
           <div className="grid2">
@@ -66,7 +67,7 @@ export default function Services() {
                     </span>
                   </button>
                   <div className="item-pic">
-                    <img src={photo(s.photo, 300)} alt={s.name} loading="lazy" width="120" height="120" />
+                    {photo(s.photo, 300) ? <img src={photo(s.photo, 300)} alt={s.name} loading="lazy" width="120" height="120" /> : <div className="noimg" aria-hidden="true">✂</div>}
                     {s.hit && <span className="hit">Хит</span>}
                     <button type="button" className={`plus${on ? ' on' : ''}`} aria-pressed={on} aria-label={on ? `Убрать «${s.name}»` : `Добавить «${s.name}» к записи`} onClick={() => toggle(s.id)}>
                       {on ? '✓' : '+'}
@@ -81,7 +82,7 @@ export default function Services() {
 
       {current && (
         <Sheet onClose={() => setOpen(null)} label={current.name}>
-          <img src={photo(current.photo, 900)} alt={current.name} />
+          {photo(current.photo, 900) && <img src={photo(current.photo, 900)} alt={current.name} />}
           <div className="sheet-body">
             <h3>{current.name}</h3>
             <p className="lead" style={{ marginTop: 8 }}>{current.desc}</p>

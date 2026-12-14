@@ -3,6 +3,7 @@ import { sql } from '@/lib/db';
 import { getAdminSession } from '@/lib/admin';
 import { audit, ipOf } from '@/lib/http';
 import { masterById, serviceById } from '@/lib/catalog';
+import { getServices, getBarbers } from '@/lib/data';
 
 export const runtime = 'nodejs';
 
@@ -20,10 +21,11 @@ export async function GET(req) {
   const rows = await sql`
     SELECT id, day::text AS day, slot, name, phone, services, total, master_id, status, created_at
     FROM ch_bookings ORDER BY day DESC, slot DESC LIMIT 5000`;
+  const [services, barbers] = await Promise.all([getServices({ all: true }), getBarbers({ all: true })]);
   const head = ['ID', 'Дата', 'Время', 'Клиент', 'Телефон', 'Услуги', 'Сумма', 'Мастер', 'Статус', 'Создано'];
   const lines = rows.map((r) =>
-    [r.id, r.day, r.slot, r.name, r.phone, r.services.map((id) => serviceById(id)?.name || id).join('; '), r.total,
-      masterById(r.master_id)?.name || r.master_id, r.status, new Date(r.created_at).toISOString()].map(cell).join(','),
+    [r.id, r.day, r.slot, r.name, r.phone, r.services.map((id) => serviceById(id, services)?.name || id).join('; '), r.total,
+      masterById(r.master_id, barbers)?.name || r.master_id, r.status, new Date(r.created_at).toISOString()].map(cell).join(','),
   );
   await audit(s.email, 'admin.export', { rows: rows.length }, ipOf(req));
   return new NextResponse(`﻿${[head.map(cell).join(','), ...lines].join('\r\n')}`, {

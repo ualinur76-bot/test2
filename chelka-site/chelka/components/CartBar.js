@@ -6,7 +6,7 @@ import { useBooking } from './BookingContext';
 
 // Плавающая панель, как корзина в Wolt: видно, что выбрано и сколько стоит
 export default function CartBar() {
-  const { picked, goBook } = useBooking();
+  const { picked, goBook, services } = useBooking();
   const [bookVisible, setBookVisible] = useState(false);
 
   useEffect(() => {
@@ -18,7 +18,7 @@ export default function CartBar() {
   }, []);
 
   if (!picked.length || bookVisible) return null;
-  const { price } = totals(picked);
+  const { price } = totals(picked, services);
   return (
     <button type="button" className="cartbar" onClick={goBook}>
       <span>

@@ -3,7 +3,6 @@ import { safeEqual, audit, ipOf, rateLimit, siteUrl, HttpError } from '@/lib/htt
 import { normEmail, cleanName } from '@/lib/validate';
 import { createSession, upsertUser, isAdminEmail } from '@/lib/session';
 import { sql } from '@/lib/db';
-import { createAdminSession } from '@/lib/admin';
 import { googleCreds } from '@/lib/google';
 
 export const runtime = 'nodejs';
@@ -14,19 +13,29 @@ export async function GET(req) {
     console.error('google auth:', why, g);
     const code = ['state', 'token', 'userinfo', 'email', 'denied', 'rate', 'session', 'reserved'].includes(why) ? why : 'server';
     const gq = /^[a-z0-9_]{2,40}$/.test(g) ? `&g=${g}` : '';
-    const r = NextResponse.redirect(`${base}/login?error=google&why=${code}${gq}`);
-    r.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
+    const r = NextResponse.redirect(`${base}/${why === 'exists' ? 'register?error=exists' : `login?error=google&why=${code}${gq}`}`);
+    clear(r);
     return r;
   };
+  const state = new URL(req.url).searchParams.get('state') || '';
+  const cookieName = `gs_${state.slice(0, 16).replace(/[^\w-]/g, '')}`;
+  const clear = (r) => r.cookies.set(cookieName, '', { path: '/api/auth/google', maxAge: 0 });
 
   try {
     await rateLimit(`google:ip:${ipOf(req)}`, 30, 300);
     const params = new URL(req.url).searchParams;
     if (params.get('error')) return fail('denied', String(params.get('error')).slice(0, 40));
     const code = params.get('code');
-    const state = params.get('state');
-    const [savedState, verifier, mode] = (req.cookies.get('g_oauth')?.value || '').split('.');
-    if (!code || !state || !savedState || !verifier || !safeEqual(state, savedState)) return fail('state');
+    const [savedState, verifier, mode] = (req.cookies.get(cookieName)?.value || '').split('.');
+    if (!code || !state || !savedState || !verifier || !safeEqual(state, savedState)) {
+      // Попытка устарела (например, окно Google долго было открыто): один раз начинаем вход заново
+      if (!req.cookies.get('g_retry')) {
+        const r = NextResponse.redirect(`${base}/api/auth/google`);
+        r.cookies.set('g_retry', '1', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/api/auth/google', maxAge: 60 });
+        return r;
+      }
+      return fail('state');
+    }
 
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -59,24 +68,13 @@ export async function GET(req) {
 
     const email = normEmail(info.email);
     if (!email || info.email_verified !== true || !info.sub) return fail('email');
-    // Почта владельца: Google уже подтвердил, что Gmail его, поэтому сразу открываем админ-панель
-    if (isAdminEmail(email)) {
-      await createAdminSession(email);
-      await audit(email, 'admin.login', { via: 'google' }, ipOf(req));
-      const path = (process.env.ADMIN_PATH || '').replace(/[^a-zA-Z0-9_-]/g, '');
-      const r = NextResponse.redirect(`${base}/${path || 'admin'}`);
-      r.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
-      return r;
-    }
+    // Почта владельца входит только в админку, по своему адресу и паролю
+    if (isAdminEmail(email)) return fail('reserved');
 
     // Регистрация через Google, а аккаунт уже есть: отправляем на вход
     if (mode === 'register') {
       const found = await sql`SELECT id FROM ch_users WHERE email = ${email} OR google_sub = ${String(info.sub)} LIMIT 1`;
-      if (found.length) {
-        const r = NextResponse.redirect(`${base}/register?error=exists`);
-        r.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
-        return r;
-      }
+      if (found.length) return fail('exists');
     }
 
     const avatar = typeof info.picture === 'string' && info.picture.startsWith('https://') ? info.picture.slice(0, 500) : null;
@@ -91,7 +89,8 @@ export async function GET(req) {
     await audit(email, user.created ? 'user.register' : 'user.login', { via: 'google' }, ipOf(req));
 
     const res = NextResponse.redirect(`${base}/account`);
-    res.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
+    clear(res);
+    res.cookies.set('g_retry', '', { path: '/api/auth/google', maxAge: 0 });
     return res;
   } catch (e) {
     if (e instanceof HttpError && e.status === 429) return fail('rate');

@@ -1,3 +1,4 @@
+
 CREATE TABLE IF NOT EXISTS ch_users (
   id BIGSERIAL PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
@@ -80,3 +81,50 @@ CREATE TABLE IF NOT EXISTS ch_audit_log (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ch_audit_created_idx ON ch_audit_log(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS ch_services (
+  id TEXT PRIMARY KEY,
+  cat TEXT NOT NULL,
+  name TEXT NOT NULL,
+  descr TEXT NOT NULL DEFAULT '',
+  price INT NOT NULL CHECK (price > 0 AND price <= 1000000),
+  dur INT NOT NULL CHECK (dur >= 30 AND dur <= 300 AND dur % 30 = 0),
+  photo TEXT,
+  hit BOOLEAN NOT NULL DEFAULT false,
+  is_from BOOLEAN NOT NULL DEFAULT false,
+  active BOOLEAN NOT NULL DEFAULT true,
+  sort INT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS ch_barbers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  gen TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'Барбер',
+  exp TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  phone TEXT,
+  photo TEXT,
+  cats TEXT[] NOT NULL DEFAULT '{}',
+  days INT[] NOT NULL DEFAULT '{0,1,2,3,4,5,6}',
+  active BOOLEAN NOT NULL DEFAULT true,
+  sort INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ch_images (
+  id TEXT PRIMARY KEY,
+  mime TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE ch_bookings ADD COLUMN IF NOT EXISTS start_min INT;
+ALTER TABLE ch_bookings ADD COLUMN IF NOT EXISTS end_min INT;
+ALTER TABLE ch_bookings ADD COLUMN IF NOT EXISTS claim_hash TEXT;
+ALTER TABLE ch_bookings ADD COLUMN IF NOT EXISTS moved_at TIMESTAMPTZ;
+UPDATE ch_bookings SET start_min = split_part(slot, ':', 1)::int * 60 + split_part(slot, ':', 2)::int WHERE start_min IS NULL;
+UPDATE ch_bookings SET end_min = start_min + duration WHERE end_min IS NULL;
+ALTER TABLE ch_bookings ALTER COLUMN start_min SET NOT NULL;
+ALTER TABLE ch_bookings ALTER COLUMN end_min SET NOT NULL;
+CREATE INDEX IF NOT EXISTS ch_bookings_claim_idx ON ch_bookings(claim_hash) WHERE claim_hash IS NOT NULL;

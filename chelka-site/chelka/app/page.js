@@ -7,7 +7,8 @@ import CartBar from '@/components/CartBar';
 import Fab from '@/components/Fab';
 import MasterButton from '@/components/MasterButton';
 import { BookingProvider } from '@/components/BookingContext';
-import { SALON, MASTERS, photo } from '@/lib/catalog';
+import { SALON, photo, fmtPrice } from '@/lib/catalog';
+import { getServices, getBarbers, publicBarber } from '@/lib/data';
 import { getPublicUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -22,9 +23,11 @@ const FAQ = [
 ];
 
 export default async function Home() {
-  const user = await getPublicUser();
+  const [user, services, allBarbers] = await Promise.all([getPublicUser(), getServices(), getBarbers()]);
+  const barbers = allBarbers.map(publicBarber);
+  const minPrice = services.length ? Math.min(...services.map((x) => x.price)) : 0;
   return (
-    <BookingProvider>
+    <BookingProvider services={services} barbers={barbers}>
       <Header user={user} landing />
       <main>
         {/* 1. Главный экран */}
@@ -47,7 +50,7 @@ export default async function Home() {
                   </span>
                   <span className="open">Открыто 10:00-21:00</span>
                   <span>
-                    от <b>1&nbsp;500&nbsp;₸</b>
+                    от <b>{fmtPrice(minPrice)}</b>
                   </span>
                   <span>{SALON.address}</span>
                 </div>
@@ -70,7 +73,7 @@ export default async function Home() {
         {/* 3. Услуги и цены */}
         <section id="services" className="section section-soft">
           <div className="wrap">
-            <h2 className="h2">Цены сразу: стрижка от&nbsp;2&nbsp;500&nbsp;₸, чёлка от&nbsp;1&nbsp;500&nbsp;₸</h2>
+            <h2 className="h2">Цены видно сразу: услуги от&nbsp;{fmtPrice(minPrice)}</h2>
             <p className="lead">Нажмите «+», чтобы добавить услугу к&nbsp;записи. Итог посчитаем внизу</p>
             <Services />
           </div>
@@ -115,13 +118,13 @@ export default async function Home() {
           <div className="wrap">
             <h2 className="h2">Мастера, которые сначала спрашивают, а&nbsp;потом стригут</h2>
             <div className="masters">
-              {MASTERS.map((m) => (
+              {barbers.map((m) => (
                 <article key={m.id} className="master">
-                  <img src={photo(m.photo, 600)} alt={`${m.name}, ${m.role.toLowerCase()}`} loading="lazy" width="600" height="600" />
+                  {photo(m.photo, 600) ? <img src={photo(m.photo, 600)} alt={`${m.name}, ${m.role.toLowerCase()}`} loading="lazy" width="600" height="600" /> : <div className="noimg" style={{ aspectRatio: '1 / 1', borderRadius: 0 }} aria-hidden="true">✂</div>}
                   <div className="master-body">
                     <h3>{m.name}</h3>
                     <span className="tag">
-                      {m.role} · {m.exp}
+                      {m.role}{m.exp ? ` · ${m.exp}` : ''}
                     </span>
                     <p>{m.note}</p>
                     <MasterButton id={m.id} name={m.gen} />

@@ -20,7 +20,7 @@ export const PATCH = handler(async (req) => {
     const rows = await sql`UPDATE ch_bookings SET status = ${status} WHERE id = ${id} RETURNING id`;
     if (!rows.length) return fail('Запись не найдена', 404);
   } catch (e) {
-    if (e.code === '23505') return fail('На это время уже есть другая запись', 409);
+    if (e.code === '23505' || e.code === '23P01') return fail('На это время уже есть другая запись', 409);
     throw e;
   }
   await audit(s.email, 'admin.booking_status', { id, status }, ipOf(req));

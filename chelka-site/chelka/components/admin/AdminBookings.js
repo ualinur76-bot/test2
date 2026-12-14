@@ -52,7 +52,7 @@ export default function AdminBookings({ items }) {
           <tbody>
             {items.map((b) => (
               <tr key={b.id}>
-                <td style={{ whiteSpace: 'nowrap' }}><b>{b.when}</b></td>
+                <td style={{ whiteSpace: 'nowrap' }}><b>{b.when}</b>{b.moved && <><br /><span className="muted">перенесена клиентом</span></>}</td>
                 <td>
                   <b>{b.name}</b>
                   {b.registered && <span className="muted"> · аккаунт</span>}
