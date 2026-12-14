@@ -3,6 +3,7 @@ import { safeEqual, audit, ipOf, rateLimit, siteUrl, HttpError } from '@/lib/htt
 import { normEmail, cleanName } from '@/lib/validate';
 import { createSession, upsertUser, isAdminEmail } from '@/lib/session';
 import { sql } from '@/lib/db';
+import { createAdminSession } from '@/lib/admin';
 import { googleCreds } from '@/lib/google';
 
 export const runtime = 'nodejs';
@@ -58,7 +59,15 @@ export async function GET(req) {
 
     const email = normEmail(info.email);
     if (!email || info.email_verified !== true || !info.sub) return fail('email');
-    if (isAdminEmail(email)) return fail('reserved');
+    // Почта владельца: Google уже подтвердил, что Gmail его, поэтому сразу открываем админ-панель
+    if (isAdminEmail(email)) {
+      await createAdminSession(email);
+      await audit(email, 'admin.login', { via: 'google' }, ipOf(req));
+      const path = (process.env.ADMIN_PATH || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      const r = NextResponse.redirect(`${base}/${path || 'admin'}`);
+      r.cookies.set('g_oauth', '', { path: '/api/auth/google', maxAge: 0 });
+      return r;
+    }
 
     // Регистрация через Google, а аккаунт уже есть: отправляем на вход
     if (mode === 'register') {
