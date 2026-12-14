@@ -623,9 +623,16 @@ section {
 }
 
 .cartbar > span:first-child {
-  display: flex;
+  display: block;
   align-items: center;
   white-space: nowrap;
+}
+
+.cartbar .cart-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .cartbar .count {
@@ -1508,6 +1515,21 @@ section {
   background: #fff;
   color: var(--text);
   box-shadow: var(--shadow);
+}
+
+.notfound {
+  min-height: calc(100vh - var(--header) - 120px);
+  display: grid;
+  place-items: center;
+}
+
+.nf-code {
+  font-size: 120px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: var(--accent);
+  margin-bottom: 12px;
 }
 
 /* ===== Админ-панель ===== */

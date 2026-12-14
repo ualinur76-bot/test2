@@ -25,20 +25,18 @@ export function middleware(req) {
   const { pathname, search } = req.nextUrl;
   const adminPath = (process.env.ADMIN_PATH || '').replace(/[^a-zA-Z0-9_-]/g, '');
 
-  // Админка доступна только по секретному адресу. Обычный /admin отвечает 404
-  let rewrite = null;
-  if (adminPath) {
-    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-      return new NextResponse('Not found', { status: 404 });
-    }
-    if (pathname === `/${adminPath}`) rewrite = '/admin';
-  }
-
   const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp(nonce);
   const reqHeaders = new Headers(req.headers);
   reqHeaders.set('x-nonce', nonce);
   reqHeaders.set('content-security-policy', csp);
+
+  // Админка доступна только по секретному адресу. Обычный /admin показывает страницу 404 сайта
+  let rewrite = null;
+  if (adminPath) {
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) rewrite = '/stranica-ne-naidena';
+    else if (pathname === `/${adminPath}`) rewrite = '/admin';
+  }
 
   const res = rewrite
     ? NextResponse.rewrite(new URL(rewrite + search, req.url), { request: { headers: reqHeaders } })

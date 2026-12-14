@@ -4,7 +4,7 @@ import Footer from '@/components/Footer';
 import AccountBookings from '@/components/AccountBookings';
 import AccountProfile from '@/components/AccountProfile';
 import LogoutButton from '@/components/LogoutButton';
-import { getSession } from '@/lib/session';
+import { getSession, isAdminEmail } from '@/lib/session';
 import { sql } from '@/lib/db';
 import { serviceById, masterById, fmtPrice } from '@/lib/catalog';
 import { getServices, getBarbers } from '@/lib/data';
@@ -18,6 +18,8 @@ export default async function AccountPage() {
   const s = await getSession();
   if (!s) redirect('/login');
   const u = s.user;
+  // Кнопку админки видит только владелец, адрес не попадает на страницы других людей
+  const adminPath = isAdminEmail(u.email) ? (process.env.ADMIN_PATH || '').replace(/[^a-zA-Z0-9_-]/g, '') : '';
   const [services, barbers] = await Promise.all([getServices({ all: true }), getBarbers({ all: true })]);
 
   // Только записи этого пользователя: фильтр по user_id прямо в запросе
@@ -56,7 +58,12 @@ export default async function AccountPage() {
                 {u.phone ? ` · ${fmtPhone(u.phone)}` : ''}
               </p>
             </div>
-            <a href="/#booking" className="btn">Новая запись</a>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {adminPath && (
+                <a href={`/${adminPath}`} className="btn btn-soft">Админ-панель</a>
+              )}
+              <a href="/#booking" className="btn">Новая запись</a>
+            </div>
           </div>
 
           <AccountBookings items={items} />

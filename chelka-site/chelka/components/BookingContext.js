@@ -9,11 +9,12 @@ export function BookingProvider({ children, services, barbers }) {
   const [picked, setPicked] = useState([]);
   const [master, setMasterState] = useState('any');
 
+  // В одной записи одна услуга: новая заменяет выбранную, повторное нажатие снимает выбор
   const toggle = useCallback((id) => {
-    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 4 ? p : [...p, id]));
+    setPicked((p) => (p[0] === id ? [] : [id]));
   }, []);
 
-  const add = useCallback((id) => setPicked((p) => (p.includes(id) || p.length >= 4 ? p : [...p, id])), []);
+  const add = useCallback((id) => setPicked([id]), []);
 
   // Если выбранный мастер не делает новую услугу, переключаем на «любого»
   const effectiveMaster = useMemo(() => {

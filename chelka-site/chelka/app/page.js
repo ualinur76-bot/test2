@@ -74,7 +74,7 @@ export default async function Home() {
         <section id="services" className="section section-soft">
           <div className="wrap">
             <h2 className="h2">Цены видно сразу: услуги от&nbsp;{fmtPrice(minPrice)}</h2>
-            <p className="lead">Нажмите «+», чтобы добавить услугу к&nbsp;записи. Итог посчитаем внизу</p>
+            <p className="lead">Нажмите «+» у&nbsp;нужной услуги, и&nbsp;мы покажем свободное время</p>
             <Services />
           </div>
         </section>

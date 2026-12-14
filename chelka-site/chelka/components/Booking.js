@@ -32,7 +32,7 @@ export default function Booking({ user }) {
     setDay(d[0]);
     // «Записаться снова» из личного кабинета: услуги и мастер приходят в адресе страницы
     const q = new URLSearchParams(window.location.search);
-    const ids = (q.get('s') || '').split(',').filter((id) => serviceById(id, SERVICES)).slice(0, 4);
+    const ids = (q.get('s') || '').split(',').filter((id) => serviceById(id, SERVICES)).slice(0, 1);
     if (ids.length) setPicked(ids);
     const m = q.get('m');
     if (m && masterById(m, MASTERS)) setMaster(m);
@@ -41,7 +41,7 @@ export default function Booking({ user }) {
 
   const { price, dur } = useMemo(() => totals(picked, SERVICES), [picked, SERVICES]);
   const masters = useMemo(() => MASTERS.filter((m) => masterCan(m, picked, SERVICES)), [picked, MASTERS, SERVICES]);
-  // Выбраны услуги, которые не делает ни один мастер целиком (например мужская и женская стрижка)
+  // Услуга выбрана, но сейчас её не делает ни один мастер
   const mixed = picked.length > 0 && masters.length === 0;
 
   useEffect(() => {
@@ -131,12 +131,12 @@ export default function Booking({ user }) {
               <span className="x" aria-hidden="true">×</span>
             </button>
           ))}
-          {(picked.length ? quick.filter((s) => !picked.includes(s.id)).slice(0, 2) : quick).map((s) => (
+          {(picked.length ? quick.filter((s) => !picked.includes(s.id)).slice(0, 3) : quick).map((s) => (
             <button key={s.id} type="button" className="chip" onClick={() => toggle(s.id)}>
-              + {s.name}
+              {picked.length ? `Заменить на «${s.name}»` : s.name}
             </button>
           ))}
-          <a href="#services" className="chip" style={{ color: 'var(--accent-ink)' }}>Все услуги</a>
+          <a href="#services" className="chip" style={{ color: 'var(--accent-ink)' }}>{picked.length ? 'Другая услуга' : 'Все услуги'}</a>
         </div>
       </div>
 
@@ -150,7 +150,7 @@ export default function Booking({ user }) {
           </button>
           {mixed && (
             <p className="error" style={{ width: '100%', marginTop: 0 }}>
-              Эти услуги делают разные мастера. Оставьте услуги одного мастера, а на остальные запишитесь отдельно
+              Эту услугу сейчас не делает ни один мастер. Выберите другую или позвоните нам
             </p>
           )}
           {(picked.length ? masters : MASTERS).map((m) => (
@@ -181,7 +181,7 @@ export default function Booking({ user }) {
         {!picked.length ? (
           <p className="muted" style={{ marginTop: 12 }}>Сначала выберите услугу, и мы покажем свободное время</p>
         ) : mixed ? (
-          <p className="muted" style={{ marginTop: 12 }}>Уберите одну из услуг выше, и мы покажем свободное время</p>
+          <p className="muted" style={{ marginTop: 12 }}>Выберите другую услугу, и мы покажем свободное время</p>
         ) : slotsErr ? (
           <p className="error">{slotsErr}</p>
         ) : slots === null ? (

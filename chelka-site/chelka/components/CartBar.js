@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { totals, fmtPrice } from '@/lib/catalog';
+import { totals, fmtPrice, serviceById } from '@/lib/catalog';
 import { useBooking } from './BookingContext';
 
 // Плавающая панель, как корзина в Wolt: видно, что выбрано и сколько стоит
@@ -21,9 +21,8 @@ export default function CartBar() {
   const { price } = totals(picked, services);
   return (
     <button type="button" className="cartbar" onClick={goBook}>
-      <span>
-        <span className="count">{picked.length}</span>
-        {fmtPrice(price)}
+      <span className="cart-name">
+        {fmtPrice(price)} · {serviceById(picked[0], services)?.name}
       </span>
       <span className="go">Выбрать время</span>
     </button>

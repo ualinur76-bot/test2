@@ -2,7 +2,7 @@ import { handler, readJson, rateLimit, ipOf, json, fail, audit } from '@/lib/htt
 import { sql } from '@/lib/db';
 import { totals, masterById, serviceById, fmtPrice } from '@/lib/catalog';
 import { getServices, getBarbers } from '@/lib/data';
-import { nextDays, allSlots, dayText, toMin } from '@/lib/slots';
+import { nextDays, allSlots, dayText, toMin, nowInTz } from '@/lib/slots';
 import { cleanName, normPhone, cleanText, fmtPhone } from '@/lib/validate';
 import { pickMaster } from '@/lib/availability';
 import { getSession } from '@/lib/session';
@@ -23,8 +23,9 @@ export const POST = handler(async (req) => {
   const ctx = { services, barbers };
 
   // Принимаем только известные поля. Цену, длительность и статус считает сервер
-  const ids = Array.isArray(body.services) ? [...new Set(body.services.map(String))].slice(0, 4) : [];
-  if (!ids.length || !ids.every((id) => serviceById(id, services))) return fail('Выберите услугу');
+  // В одной записи ровно одна услуга
+  const ids = Array.isArray(body.services) ? [...new Set(body.services.map(String))] : [];
+  if (ids.length !== 1 || !serviceById(ids[0], services)) return fail('Выберите одну услугу');
   const masterReq = String(body.master || 'any');
   if (masterReq !== 'any' && !masterById(masterReq, barbers)) return fail('Выберите мастера');
   const day = String(body.day || '');
@@ -38,6 +39,7 @@ export const POST = handler(async (req) => {
   const comment = cleanText(body.comment, 300) || null;
 
   await rateLimit(`book:ip:${ip}`, 5, 600);
+  await rateLimit(`book:ipday:${ip}`, 10, 86400);
   await rateLimit(`book:phone:${phone}`, 3, 3600);
 
   const { price, dur } = totals(ids, services);
@@ -47,6 +49,17 @@ export const POST = handler(async (req) => {
 
   const session = await getSession();
   const userId = session?.user.id ?? null;
+
+  // Не больше 2 активных записей на человека (по телефону и аккаунту) и 4 с одного интернет-адреса
+  const today = nowInTz().day;
+  const [lim] = await sql`
+    SELECT
+      count(*) FILTER (WHERE phone = ${phone} OR (${userId}::bigint IS NOT NULL AND user_id = ${userId}::bigint))::int AS mine,
+      count(*) FILTER (WHERE ip = ${ip})::int AS from_ip
+    FROM ch_bookings
+    WHERE status IN ('new', 'confirmed') AND day >= ${today}::date`;
+  if (lim.mine >= 2) return fail('У вас уже 2 активные записи. Чтобы записаться ещё, отмените одну или дождитесь визита', 429);
+  if (lim.from_ip >= 4) return fail('С этого устройства уже много записей. Позвоните нам, и мы запишем вас', 429);
   const claimHash = userId ? null : await newClaim();
   const start = toMin(slot);
 
