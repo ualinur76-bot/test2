@@ -68,9 +68,6 @@ export async function GET(req) {
 
     const email = normEmail(info.email);
     if (!email || info.email_verified !== true || !info.sub) return fail('email');
-    // Почта владельца входит только в админку, по своему адресу и паролю
-    if (isAdminEmail(email)) return fail('reserved');
-
     // Регистрация через Google, а аккаунт уже есть: отправляем на вход
     if (mode === 'register') {
       const found = await sql`SELECT id FROM ch_users WHERE email = ${email} OR google_sub = ${String(info.sub)} LIMIT 1`;

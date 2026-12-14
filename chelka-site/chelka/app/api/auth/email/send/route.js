@@ -21,18 +21,17 @@ export const POST = handler(async (req) => {
   await rateLimit(`send:mailh:${email}`, 10, 3600);
   await rateLimit(`send:ip:${ip}`, 20, 600);
 
-  // Почта владельца салона служит только для входа в админку
-  if (isAdminEmail(email)) {
-    if (purpose !== 'register') return json({ ok: true });
-    return fail('С этой почтой регистрация недоступна');
-  }
+  // У почты владельца пароль задаётся только в Vercel: регистрация и смена пароля для неё закрыты
+  const owner = isAdminEmail(email);
+  if (owner && purpose === 'register') return fail('С этой почтой уже есть аккаунт. Войдите', 409);
+  if (owner && purpose === 'reset') return json({ ok: true });
 
   const [user] = await sql`SELECT id, password_hash FROM ch_users WHERE email = ${email}`;
   if (purpose === 'register' && user?.password_hash) {
     return fail('С этой почтой уже есть аккаунт. Войдите или восстановите пароль', 409);
   }
   // Для сброса не сообщаем, есть ли такая почта: ответ одинаковый, письмо уходит только владельцу аккаунта
-  if ((purpose === 'reset' || purpose === 'login') && !user) return json({ ok: true });
+  if ((purpose === 'reset' || purpose === 'login') && !user && !owner) return json({ ok: true });
 
   const code = await issueCode(email, purpose, purpose === 'register' ? cleanName(body.name) || null : null);
   await sendCode(email, code, purpose);

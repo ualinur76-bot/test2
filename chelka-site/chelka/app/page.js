@@ -98,6 +98,15 @@ export default async function Home() {
                 <p>Имя и телефон, больше ничего</p>
               </li>
               <li>
+                <h3>Аккаунт, если хотите</h3>
+                <p>Перенос и отмена в&nbsp;один клик. Запись появится в&nbsp;нём сама</p>
+                {!user && (
+                  <a href="/register" className="link" style={{ display: 'inline-block', marginTop: 10 }}>
+                    Создать аккаунт
+                  </a>
+                )}
+              </li>
+              <li>
                 <h3>Подтверждение</h3>
                 <p>Мастер напишет в WhatsApp за 10&nbsp;минут</p>
               </li>

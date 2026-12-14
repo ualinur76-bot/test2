@@ -1,4 +1,4 @@
-import { HOURS, TZ, DAYS_AHEAD } from './catalog';
+import { HOURS, TZ, DAYS_AHEAD, LEAD_MINUTES } from './catalog';
 
 export const toMin = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
 export const toStr = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -19,10 +19,18 @@ export function nowInTz(date = new Date()) {
   return { day: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
 }
 
-export function nextDays(n = DAYS_AHEAD) {
-  const { day } = nowInTz();
-  const [y, m, d] = day.split('-').map(Number);
-  return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10));
+// Самое раннее время начала, которое можно занять в этот день (в минутах от полуночи)
+export function earliestStart(day, now = nowInTz()) {
+  return day === now.day ? now.minutes + LEAD_MINUTES : -1;
+}
+
+// Дни для записи: прошедшие не показываем. Если сегодня уже нельзя записаться, начинаем с завтра,
+// а в конец добавляется новый день, чтобы дней всегда было 14
+export function nextDays(n = DAYS_AHEAD, now = nowInTz()) {
+  const [y, m, d] = now.day.split('-').map(Number);
+  const lastStart = HOURS.close * 60 - 30;
+  const shift = now.minutes + LEAD_MINUTES > lastStart ? 1 : 0;
+  return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - 1, d + i + shift)).toISOString().slice(0, 10));
 }
 
 const WD = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];

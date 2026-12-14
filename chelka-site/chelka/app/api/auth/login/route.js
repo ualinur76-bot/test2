@@ -1,7 +1,8 @@
 import { handler, readJson, rateLimit, ipOf, json, fail, audit } from '@/lib/http';
 import { normEmail } from '@/lib/validate';
 import { verifyPassword } from '@/lib/password';
-import { createSession, isAdminEmail } from '@/lib/session';
+import { createSession, isAdminEmail, upsertUser } from '@/lib/session';
+import { checkAdminPassword } from '@/lib/admin';
 import { sql } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -19,10 +20,17 @@ export const POST = handler(async (req) => {
   await rateLimit(`login:ip:${ip}`, 20, 300);
   await rateLimit(`login:mail:${email}`, 8, 300);
 
-  // Почта владельца входит только в админку, по своему адресу
+  // Почта владельца: в личный кабинет пускает пароль из Vercel (ADMIN_PASSWORD). Админка открывается отдельно, по своему адресу
   if (isAdminEmail(email)) {
     await verifyPassword(password, null);
-    return fail(WRONG);
+    if (!checkAdminPassword(password)) {
+      await audit(email, 'user.login_failed', { owner: true }, ip);
+      return fail(WRONG);
+    }
+    const owner = await upsertUser({ email });
+    await createSession(owner.id);
+    await audit(email, 'user.login', { via: 'password', owner: true }, ip);
+    return json({ ok: true });
   }
 
   const [user] = await sql`SELECT id, password_hash FROM ch_users WHERE email = ${email}`;

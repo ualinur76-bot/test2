@@ -91,10 +91,7 @@ export async function runSecurityCheck() {
     else res.push(P('Пароль админки', 'high', `Длина ${pass.length}, буквы и цифры`));
     const owners = adminEmails();
     if (!owners.length) res.push(F('Почта владельца', 'high', 'ADMIN_EMAILS не задан', 'Укажите почту владельца'));
-    else {
-      const [{ n }] = await sql`SELECT count(*)::int AS n FROM ch_users WHERE lower(email) = ANY(${owners})`;
-      res.push(n ? F('Почта владельца', 'medium', 'С почтой владельца есть клиентский аккаунт', 'Перезапустите сайт, аккаунт удалится сам') : P('Почта владельца', 'medium', 'Почта владельца не используется как клиентский аккаунт'));
-    }
+    else res.push(P('Почта владельца', 'medium', 'Задана. Админка открывается только по секретному адресу и паролю из Vercel; пароль этой почты на сайте сменить нельзя'));
     return res;
   });
 

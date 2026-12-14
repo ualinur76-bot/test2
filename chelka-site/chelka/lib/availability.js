@@ -1,7 +1,7 @@
 import 'server-only';
 import { sql } from './db';
 import { HOURS, masterCan } from './catalog';
-import { allSlots, toMin, nowInTz } from './slots';
+import { allSlots, toMin, earliestStart } from './slots';
 
 const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay();
 
@@ -36,8 +36,7 @@ export async function availableSlots(day, masterId, serviceIds, dur, ctx, exclud
   const list = candidates(masterId, serviceIds, ctx, day);
   if (!list.length) return [];
   const busy = await busyMap(day, excludeId);
-  const now = nowInTz();
-  const minStart = day === now.day ? now.minutes + 30 : -1;
+  const minStart = earliestStart(day);
   return allSlots().filter((s) => {
     const start = toMin(s);
     return start >= minStart && start + dur <= HOURS.close * 60 && freeMaster(list, busy, start, dur);
@@ -49,8 +48,7 @@ export async function pickMaster(day, slot, masterId, serviceIds, dur, ctx, excl
   const list = candidates(masterId, serviceIds, ctx, day);
   if (!list.length) return null;
   const start = toMin(slot);
-  const now = nowInTz();
-  if (day === now.day && start < now.minutes + 30) return null;
+  if (start < earliestStart(day)) return null;
   if (start + dur > HOURS.close * 60) return null;
   const busy = await busyMap(day, excludeId);
   return freeMaster(list, busy, start, dur)?.id || null;

@@ -26,6 +26,8 @@ export const SALON = {
 export const HOURS = { open: 10, close: 21 };
 export const TZ = 'Asia/Qyzylorda';
 export const DAYS_AHEAD = 14;
+// За сколько минут до начала время ещё можно занять. 180 = за 3 часа
+export const LEAD_MINUTES = 180;
 
 export const CATEGORIES = [
   { id: 'men', title: 'Мужские' },

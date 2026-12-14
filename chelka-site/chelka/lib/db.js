@@ -52,9 +52,6 @@ function ensureSchema() {
         }
       }
       await seed(c);
-      // Почта владельца не может быть обычным клиентским аккаунтом
-      const owners = (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-      if (owners.length) await c.query('DELETE FROM ch_users WHERE lower(email) = ANY($1)', [owners]);
     })().catch((e) => {
       ready = null;
       throw e;

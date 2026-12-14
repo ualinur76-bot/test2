@@ -41,10 +41,12 @@ export default function Booking({ user }) {
 
   const { price, dur } = useMemo(() => totals(picked, SERVICES), [picked, SERVICES]);
   const masters = useMemo(() => MASTERS.filter((m) => masterCan(m, picked, SERVICES)), [picked, MASTERS, SERVICES]);
+  // Выбраны услуги, которые не делает ни один мастер целиком (например мужская и женская стрижка)
+  const mixed = picked.length > 0 && masters.length === 0;
 
   useEffect(() => {
     setSlot('');
-    if (!day || !picked.length) {
+    if (!day || !picked.length || mixed) {
       setSlots(null);
       return;
     }
@@ -63,7 +65,7 @@ export default function Booking({ user }) {
     return () => {
       stop = true;
     };
-  }, [day, master, picked]);
+  }, [day, master, picked, mixed]);
 
   async function submit(e) {
     e.preventDefault();
@@ -146,6 +148,11 @@ export default function Booking({ user }) {
           <button type="button" className={`chip${master === 'any' ? ' on' : ''}`} onClick={() => setMaster('any')}>
             Любой свободный
           </button>
+          {mixed && (
+            <p className="error" style={{ width: '100%', marginTop: 0 }}>
+              Эти услуги делают разные мастера. Оставьте услуги одного мастера, а на остальные запишитесь отдельно
+            </p>
+          )}
           {(picked.length ? masters : MASTERS).map((m) => (
             <button key={m.id} type="button" className={`chip${master === m.id ? ' on' : ''}`} onClick={() => setMaster(m.id)}>
               {photo(m.photo, 80) && <img src={photo(m.photo, 80)} alt="" width="30" height="30" />}
@@ -173,12 +180,14 @@ export default function Booking({ user }) {
         </div>
         {!picked.length ? (
           <p className="muted" style={{ marginTop: 12 }}>Сначала выберите услугу, и мы покажем свободное время</p>
+        ) : mixed ? (
+          <p className="muted" style={{ marginTop: 12 }}>Уберите одну из услуг выше, и мы покажем свободное время</p>
         ) : slotsErr ? (
           <p className="error">{slotsErr}</p>
         ) : slots === null ? (
           <p className="muted" style={{ marginTop: 12 }}>Ищем свободное время…</p>
         ) : slots.length === 0 ? (
-          <p className="muted" style={{ marginTop: 12 }}>В этот день всё занято. Выберите другой день</p>
+          <p className="muted" style={{ marginTop: 12 }}>В этот день свободного времени нет. Выберите другой день</p>
         ) : (
           <div className="times">
             {slots.map((t) => (
