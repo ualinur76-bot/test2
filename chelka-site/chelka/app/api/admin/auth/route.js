@@ -48,7 +48,9 @@ export const POST = handler(async (req) => {
     }
     await createAdminSession(email);
     await audit(email, 'admin.login', {}, ip);
-    return json({ ok: true });
+    // Адрес админки сообщаем только после полного входа
+    const path = (process.env.ADMIN_PATH || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    return json({ ok: true, to: path ? `/${path}` : '/admin' });
   }
 
   return fail('Неверный запрос');

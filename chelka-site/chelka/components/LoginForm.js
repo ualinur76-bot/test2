@@ -56,6 +56,7 @@ const Err = ({ text }) => (text ? <p className="error" role="alert">{text}</p> :
 function Login({ initialError }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [adminCode, setAdminCode] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
 
@@ -66,12 +67,46 @@ function Login({ initialError }) {
     if (!password) return setError('Введите пароль');
     setBusy(true);
     try {
-      await api('/api/auth/login', { email, password });
+      const res = await api('/api/auth/login', { email, password });
+      if (res.admin) {
+        setAdminCode('');
+        setBusy(false);
+        return;
+      }
       window.location.assign('/account');
     } catch (err) {
       setError(err.message);
       setBusy(false);
     }
+  }
+
+  async function submitAdmin(e) {
+    e.preventDefault();
+    setError('');
+    if (!/^\d{6}$/.test(adminCode)) return setError('Введите 6 цифр из письма');
+    setBusy(true);
+    try {
+      const res = await api('/api/admin/auth', { step: 'code', email, code: adminCode });
+      window.location.assign(res.to || '/');
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  if (adminCode !== null) {
+    return (
+      <form className="stack" onSubmit={submitAdmin} noValidate style={{ marginTop: 24 }}>
+        <p className="muted">
+          Вход в админ-панель. Отправили код на <b style={{ color: 'var(--text)' }}>{email}</b>
+        </p>
+        <input className="input code" value={adminCode} onChange={(e) => setAdminCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" autoFocus aria-label="Код из письма" />
+        <button type="submit" className="btn btn-block" disabled={busy}>
+          {busy ? 'Проверяем…' : 'Открыть админ-панель'}
+        </button>
+        <Err text={error} />
+      </form>
+    );
   }
 
   return (
