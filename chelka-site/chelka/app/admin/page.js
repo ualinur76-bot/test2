@@ -1,5 +1,4 @@
 import { getAdminSession } from '@/lib/admin';
-import { getSession, isAdminEmail } from '@/lib/session';
 import { sql } from '@/lib/db';
 import { nowInTz, dayText } from '@/lib/slots';
 import { serviceById, masterById, fmtPrice } from '@/lib/catalog';
@@ -38,11 +37,9 @@ const dt = (v) =>
 export default async function AdminPage({ searchParams }) {
   const s = await getAdminSession();
   if (!s) {
-    const client = await getSession();
-    const preset = client && isAdminEmail(client.user.email) ? client.user.email : '';
     return (
       <main className="admin" style={{ display: 'grid', placeItems: 'center', padding: 20 }}>
-        <AdminGate email={preset} />
+        <AdminGate />
       </main>
     );
   }

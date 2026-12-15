@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 
-// Вход в админку: почта владельца и пароль из Vercel, затем код из Gmail
-export default function AdminGate({ email: presetEmail = '' }) {
+// Вход в админку в три шага: Gmail владельца → пароль из Vercel → код из письма
+export default function AdminGate() {
   const router = useRouter();
-  const [step, setStep] = useState('password');
-  const [email, setEmail] = useState(presetEmail);
+  const [step, setStep] = useState('email');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,21 +44,49 @@ export default function AdminGate({ email: presetEmail = '' }) {
   return (
     <div className="card" style={{ width: 'min(420px, 100%)', padding: 28 }}>
       <h1 style={{ fontSize: 24, fontWeight: 800 }}>Вход в админ-панель</h1>
-      {step === 'password' ? (
-        <form className="stack" style={{ marginTop: 20 }} onSubmit={sendPassword}>
+      <p className="muted" style={{ marginTop: 6 }}>
+        Шаг {step === 'email' ? 1 : step === 'password' ? 2 : 3} из 3
+      </p>
+      {step === 'email' && (
+        // Шаг 1: только почта. Сервер не сообщает, верна ли она: ошибка будет одна на шаге пароля
+        <form
+          className="stack"
+          style={{ marginTop: 16 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError('');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Введите Gmail владельца');
+            setStep('password');
+          }}
+        >
           <div className="field">
-            <label htmlFor="a-email">Почта владельца</label>
-            <input id="a-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" />
+            <label htmlFor="a-email">Gmail владельца</label>
+            <input id="a-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" autoFocus />
           </div>
+          <button type="submit" className="btn btn-block" disabled={!email}>
+            Далее
+          </button>
+        </form>
+      )}
+      {step === 'password' && (
+        <form className="stack" style={{ marginTop: 16 }} onSubmit={sendPassword}>
+          <p className="muted">
+            {email} ·{' '}
+            <button type="button" className="link" onClick={() => { setStep('email'); setPassword(''); setError(''); }}>
+              изменить
+            </button>
+          </p>
+          <input type="email" value={email} autoComplete="username" readOnly hidden />
           <div className="field">
             <label htmlFor="a-pass">Пароль</label>
-            <input id="a-pass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" maxLength={200} autoFocus={Boolean(presetEmail)} />
+            <input id="a-pass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" maxLength={200} autoFocus />
           </div>
-          <button type="submit" className="btn btn-block" disabled={busy || !email || !password}>
+          <button type="submit" className="btn btn-block" disabled={busy || !password}>
             {busy ? 'Проверяем…' : 'Получить код на почту'}
           </button>
         </form>
-      ) : (
+      )}
+      {step === 'code' && (
         <form
           className="stack"
           style={{ marginTop: 20 }}
