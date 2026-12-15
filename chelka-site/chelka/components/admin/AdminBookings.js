@@ -13,7 +13,7 @@ const ACTIONS = {
   no_show: [['done', 'Всё же пришёл', 'ok']],
 };
 
-export default function AdminBookings({ items }) {
+export default function AdminBookings({ items, canEdit = true }) {
   const router = useRouter();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState('');
@@ -57,9 +57,15 @@ export default function AdminBookings({ items }) {
                   <b>{b.name}</b>
                   {b.registered && <span className="muted"> · аккаунт</span>}
                   <br />
-                  <a href={`tel:${b.phoneRaw}`} style={{ color: 'var(--accent-ink)', fontWeight: 700 }}>{b.phone}</a>
-                  {' · '}
-                  <a href={`https://wa.me/${b.phoneRaw.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ok)', fontWeight: 700 }}>WhatsApp</a>
+                  {b.phoneRaw ? (
+                    <>
+                      <a href={`tel:${b.phoneRaw}`} style={{ color: 'var(--accent-ink)', fontWeight: 700 }}>{b.phone}</a>
+                      {' · '}
+                      <a href={`https://wa.me/${b.phoneRaw.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ok)', fontWeight: 700 }}>WhatsApp</a>
+                    </>
+                  ) : (
+                    <span className="muted">{b.phone}</span>
+                  )}
                   {b.comment && <p className="muted">{b.comment}</p>}
                 </td>
                 <td>{b.services}</td>
@@ -68,7 +74,7 @@ export default function AdminBookings({ items }) {
                 <td><span className={`status ${b.status}`}>{STATUS[b.status]}</span></td>
                 <td>
                   <div className="actions">
-                    {ACTIONS[b.status].map(([st, label, cls]) => (
+                    {canEdit && ACTIONS[b.status].map(([st, label, cls]) => (
                       <button key={st} type="button" className={`mini ${cls}`} disabled={busy === b.id} onClick={() => setStatus(b.id, st)}>
                         {label}
                       </button>

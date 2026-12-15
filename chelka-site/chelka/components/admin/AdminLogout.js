@@ -11,7 +11,8 @@ export default function AdminLogout() {
         try {
           await api('/api/admin/auth', { step: 'logout' });
         } finally {
-          window.location.reload();
+          // После выхода из панели возвращаемся в личный кабинет (или на вход, если в него не вошли)
+          window.location.assign('/account');
         }
       }}
     >

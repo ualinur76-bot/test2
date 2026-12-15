@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
-import { getAdminSession } from '@/lib/admin';
+import { requirePerm } from '@/lib/admin';
 import { audit, ipOf } from '@/lib/http';
 import { masterById, serviceById } from '@/lib/catalog';
 import { getServices, getBarbers } from '@/lib/data';
@@ -15,7 +15,7 @@ const cell = (v) => {
 };
 
 export async function GET(req) {
-  const s = await getAdminSession();
+  const s = await requirePerm('export');
   if (!s) return new NextResponse('Not found', { status: 404 });
 
   const rows = await sql`

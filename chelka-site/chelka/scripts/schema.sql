@@ -66,6 +66,16 @@ CREATE TABLE IF NOT EXISTS ch_admin_sessions (
   user_agent TEXT
 );
 
+CREATE TABLE IF NOT EXISTS ch_team (
+  email TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL CHECK (role IN ('manager', 'reception', 'viewer')),
+  active BOOLEAN NOT NULL DEFAULT true,
+  added_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_login_at TIMESTAMPTZ
+);
+
 CREATE TABLE IF NOT EXISTS ch_rate_limits (
   key TEXT PRIMARY KEY,
   count INT NOT NULL,

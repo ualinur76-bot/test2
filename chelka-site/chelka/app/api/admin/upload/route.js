@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { handler, readJson, json, fail, audit, ipOf, rateLimit } from '@/lib/http';
 import { sql } from '@/lib/db';
 import { getAdminSession } from '@/lib/admin';
+import { can } from '@/lib/roles';
 
 export const runtime = 'nodejs';
 
@@ -18,7 +19,7 @@ function sniff(buf) {
 export const POST = handler(async (req) => {
   const body = await readJson(req, 900_000);
   const s = await getAdminSession();
-  if (!s) return fail('Not found', 404);
+  if (!s || !(can(s, 'staff') || can(s, 'services'))) return fail('Not found', 404);
   await rateLimit(`upload:${s.email}`, 30, 3600);
 
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.data || ''));

@@ -4,6 +4,7 @@ import { cookies, headers } from 'next/headers';
 import { sql, hasDb } from './db';
 import { sha256, hmac, safeEqual } from './http';
 import { isAdminEmail } from './session';
+import { PERMS } from './roles';
 
 // Вход в админку отдельный от клиентского: своя cookie, своя таблица, 12 часов
 const PROD = process.env.NODE_ENV === 'production';
@@ -38,9 +39,11 @@ export async function getAdminSession() {
     const token = (await cookies()).get(COOKIE)?.value;
     if (!token || token.length > 100) return null;
     const [row] = await sql`SELECT email FROM ch_admin_sessions WHERE token_hash = ${sha256(token)} AND expires_at > now()`;
-    // Если почту убрали из ADMIN_EMAILS, доступ пропадает сразу
-    if (!row || !isAdminEmail(row.email)) return null;
-    return { email: row.email };
+    if (!row) return null;
+    // Роль проверяется при каждом запросе: если помощника отключили или убрали из команды, доступ пропадает сразу
+    const role = await roleOf(row.email);
+    if (!role) return null;
+    return { email: row.email, role, perms: PERMS[role] };
   } catch (e) {
     console.error('admin session', e.message);
     return null;
@@ -52,4 +55,18 @@ export async function destroyAdminSession() {
   const token = jar.get(COOKIE)?.value;
   if (token) await sql`DELETE FROM ch_admin_sessions WHERE token_hash = ${sha256(token)}`;
   jar.set(COOKIE, '', { httpOnly: true, secure: PROD, sameSite: 'strict', path: '/', maxAge: 0 });
+}
+
+// Кто этот человек в админке: владелец, помощник из команды или никто
+export async function roleOf(email) {
+  if (!email) return null;
+  if (isAdminEmail(email)) return 'owner';
+  const [m] = await sql`SELECT role FROM ch_team WHERE email = ${email.toLowerCase()} AND active`;
+  return m && PERMS[m.role] ? m.role : null;
+}
+
+// Для маршрутов API: сессия, только если у роли есть нужное право
+export async function requirePerm(perm) {
+  const s = await getAdminSession();
+  return s && s.perms.includes(perm) ? s : null;
 }

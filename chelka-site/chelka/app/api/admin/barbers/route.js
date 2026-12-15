@@ -1,14 +1,14 @@
 import crypto from 'node:crypto';
 import { handler, readJson, json, fail, audit, ipOf } from '@/lib/http';
 import { sql } from '@/lib/db';
-import { getAdminSession } from '@/lib/admin';
+import { requirePerm } from '@/lib/admin';
 import { parseBarber, validId } from '@/lib/adminValidate';
 
 export const runtime = 'nodejs';
 
 export const POST = handler(async (req) => {
   const body = await readJson(req, 8000);
-  const s = await getAdminSession();
+  const s = await requirePerm('staff');
   if (!s) return fail('Not found', 404);
 
   if (body.action === 'save') {

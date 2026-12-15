@@ -1,6 +1,6 @@
 import { handler, readJson, json, fail, audit, ipOf } from '@/lib/http';
 import { sql } from '@/lib/db';
-import { getAdminSession } from '@/lib/admin';
+import { requirePerm } from '@/lib/admin';
 
 export const runtime = 'nodejs';
 
@@ -8,7 +8,7 @@ const STATUSES = ['new', 'confirmed', 'done', 'cancelled', 'no_show'];
 
 export const PATCH = handler(async (req) => {
   const body = await readJson(req);
-  const s = await getAdminSession();
+  const s = await requirePerm('bookings.edit');
   // Для посторонних админки не существует: 404 вместо 403
   if (!s) return fail('Not found', 404);
 

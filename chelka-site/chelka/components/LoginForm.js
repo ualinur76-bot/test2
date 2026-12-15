@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { normEmail, passwordProblem } from '@/lib/validate';
+import { CodeCells, CodeHelp } from './CodeBox';
 
 const GOOGLE_ERRORS = {
   config: 'Вход через Google ещё не настроен: в Vercel нет GOOGLE_CLIENT_ID',
@@ -101,11 +102,12 @@ function Login({ initialError }) {
     });
   };
 
-  const submitCode = (e) => {
-    e.preventDefault();
-    if (!/^\d{6}$/.test(code)) return setError('Введите 6 цифр из письма');
+  const submitCode = (e, full) => {
+    e?.preventDefault();
+    const c = full || code;
+    if (!/^\d{6}$/.test(c)) return setError('Введите 6 цифр из письма');
     run(async () => {
-      await api('/api/auth/email/verify', { email, code, purpose: 'login' });
+      await api('/api/auth/email/verify', { email, code: c, purpose: 'login' });
       window.location.assign('/account');
     });
   };
@@ -163,17 +165,20 @@ function Login({ initialError }) {
         </form>
       ) : (
         <form className="stack" onSubmit={submitCode} noValidate>
-          <p className="muted">
-            Если аккаунт с почтой <b style={{ color: 'var(--text)' }}>{email}</b> есть, код уже в письме. Проверьте и папку «Спам»
+          <p className="muted center">
+            Введите 6 цифр из письма на <b style={{ color: 'var(--text)' }}>{email}</b>
           </p>
-          <input className="input code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" autoFocus aria-label="Код из письма" />
-          <button type="submit" className="btn btn-block" disabled={busy}>
+          <CodeCells value={code} onChange={setCode} onComplete={(v) => submitCode(null, v)} disabled={busy} />
+          <button type="submit" className="btn btn-block" disabled={busy || code.length !== 6}>
             {busy ? 'Проверяем…' : 'Войти'}
           </button>
           <Err text={error} />
-          <p className="muted">
-            {wait > 0 ? `Отправить код повторно через ${wait} с` : <button type="button" className="link" onClick={sendCode}>Отправить код ещё раз</button>}
-          </p>
+          <CodeHelp
+            wait={wait}
+            onResend={sendCode}
+            noAccess={<a href="/api/auth/google">Войдите через Google</a>}
+            onCancel={() => { setCodeSent(false); setCode(''); setError(''); }}
+          />
         </form>
       )}
       <p className="muted" style={{ marginTop: 18 }}>
@@ -237,11 +242,12 @@ function CodeFlow({ mode, initialError = '' }) {
     });
   };
 
-  const verify = (e) => {
-    e.preventDefault();
-    if (!/^\d{6}$/.test(code)) return setError('Введите 6 цифр из письма');
+  const verify = (e, full) => {
+    e?.preventDefault();
+    const c = full || code;
+    if (!/^\d{6}$/.test(c)) return setError('Введите 6 цифр из письма');
     run(async () => {
-      const res = await api('/api/auth/email/verify', { email, code, purpose: mode });
+      const res = await api('/api/auth/email/verify', { email, code: c, purpose: mode });
       setTicket(res.ticket);
       if (res.name && !name) setName(res.name);
       setStep('password');
@@ -297,22 +303,20 @@ function CodeFlow({ mode, initialError = '' }) {
 
       {step === 'code' && (
         <form className="stack" onSubmit={verify} noValidate style={{ marginTop: 24 }}>
-          <p className="muted">
-            Отправили код на <b style={{ color: 'var(--text)' }}>{email}</b>. Проверьте и папку «Спам»
+          <p className="muted center">
+            Введите 6 цифр из письма на <b style={{ color: 'var(--text)' }}>{email}</b>
           </p>
-          <label className="sr-only" htmlFor="code">Код из письма</label>
-          <input id="code" className="input code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" autoFocus />
-          <button type="submit" className="btn btn-block" disabled={busy}>
+          <CodeCells value={code} onChange={setCode} onComplete={(v) => verify(null, v)} disabled={busy} />
+          <button type="submit" className="btn btn-block" disabled={busy || code.length !== 6}>
             {busy ? 'Проверяем…' : 'Подтвердить почту'}
           </button>
           <Err text={error} />
-          <p className="muted">
-            {wait > 0 ? `Отправить код повторно через ${wait} с` : <button type="button" className="link" onClick={sendCode}>Отправить код ещё раз</button>}
-            {' · '}
-            <button type="button" className="link" onClick={() => { setStep('email'); setCode(''); setError(''); }}>
-              Другая почта
-            </button>
-          </p>
+          <CodeHelp
+            wait={wait}
+            onResend={sendCode}
+            noAccess={register ? <a href="/api/auth/google?mode=register">Зарегистрируйтесь через Google</a> : <button type="button" onClick={() => { setStep('email'); setCode(''); setError(''); }}>Укажите другую почту</button>}
+            onCancel={() => { setStep('email'); setCode(''); setError(''); }}
+          />
         </form>
       )}
 

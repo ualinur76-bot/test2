@@ -10,16 +10,20 @@ import AdminBookings from '@/components/admin/AdminBookings';
 import AdminLogout from '@/components/admin/AdminLogout';
 import StaffEditor from '@/components/admin/StaffEditor';
 import ServicesEditor from '@/components/admin/ServicesEditor';
+import TeamEditor from '@/components/admin/TeamEditor';
+import { ROLES, can } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Панель управления', robots: { index: false, follow: false } };
 
+// Вкладка и право, которое нужно, чтобы её видеть
 const VIEWS = [
-  ['bookings', 'Записи'],
-  ['staff', 'Сотрудники'],
-  ['services', 'Услуги'],
-  ['clients', 'Клиенты'],
-  ['security', 'Безопасность'],
+  ['bookings', 'Записи', 'bookings.view'],
+  ['staff', 'Сотрудники', 'staff'],
+  ['services', 'Услуги', 'services'],
+  ['clients', 'Клиенты', 'clients'],
+  ['team', 'Команда', 'team'],
+  ['security', 'Безопасность', 'security'],
 ];
 
 const TABS = [
@@ -45,21 +49,24 @@ export default async function AdminPage({ searchParams }) {
   }
 
   const sp = await searchParams;
-  const view = VIEWS.some(([k]) => k === sp?.view) ? sp.view : 'bookings';
+  const views = VIEWS.filter(([, , perm]) => can(s, perm));
+  const view = views.some(([k]) => k === sp?.view) ? sp.view : views[0][0];
 
   return (
     <div className="admin">
       <div className="admin-top">
         <div className="wrap">
           <b style={{ fontSize: 18 }}>Чёлка · управление</b>
-          <span className="muted hide-m">{s.email}</span>
+          <span className="muted hide-m">
+            {s.email} · {ROLES[s.role].title}
+          </span>
           <div className="header-right">
             <a href="/" className="mini">Сайт</a>
             <AdminLogout />
           </div>
         </div>
         <div className="wrap admin-nav">
-          {VIEWS.map(([k, label]) => (
+          {views.map(([k, label]) => (
             <a key={k} href={`?view=${k}`} className={view === k ? 'on' : ''}>
               {label}
             </a>
@@ -67,19 +74,21 @@ export default async function AdminPage({ searchParams }) {
         </div>
       </div>
       <main className="wrap" style={{ paddingBottom: 60 }}>
-        {view === 'bookings' && <BookingsView sp={sp} />}
+        {view === 'bookings' && <BookingsView sp={sp} s={s} />}
         {view === 'staff' && <StaffView />}
         {view === 'services' && <ServicesView />}
         {view === 'clients' && <ClientsView />}
+        {view === 'team' && <TeamView />}
         {view === 'security' && <SecurityView />}
       </main>
     </div>
   );
 }
 
-async function BookingsView({ sp }) {
+async function BookingsView({ sp, s }) {
+  const phones = can(s, 'phones');
   const tab = TABS.some(([k]) => k === sp?.tab) ? sp.tab : 'new';
-  const q = typeof sp?.q === 'string' ? sp.q.trim().slice(0, 40) : '';
+  const q = phones && typeof sp?.q === 'string' ? sp.q.trim().slice(0, 40) : '';
   const qLike = `%${q.replace(/[%_\\]/g, '')}%`;
   const today = nowInTz().day;
   const [services, barbers] = await Promise.all([getServices({ all: true }), getBarbers({ all: true })]);
@@ -115,8 +124,9 @@ async function BookingsView({ sp }) {
     id: Number(r.id),
     when: `${dayText(r.day)}, ${r.slot}`,
     name: r.name,
-    phone: fmtPhone(r.phone),
-    phoneRaw: r.phone,
+    // Смотрителю телефоны клиентов не показываем
+    phone: phones ? fmtPhone(r.phone) : `${fmtPhone(r.phone).slice(0, 8)}***-**-${r.phone.slice(-2)}`,
+    phoneRaw: phones ? r.phone : '',
     services: r.services.map((id) => serviceById(id, services)?.name || id).join(', '),
     master: masterById(r.master_id, barbers)?.name || r.master_id,
     total: fmtPrice(r.total),
@@ -146,16 +156,16 @@ async function BookingsView({ sp }) {
           ))}
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <form method="get" style={{ display: 'flex', gap: 8 }}>
+          {phones && <form method="get" style={{ display: 'flex', gap: 8 }}>
             <input type="hidden" name="view" value="bookings" />
             <input name="q" defaultValue={q} className="input" style={{ height: 40, width: 200 }} placeholder="Имя или телефон" maxLength={40} />
             <button className="mini go" style={{ height: 40 }}>Найти</button>
-          </form>
-          <a href="/api/admin/export" className="mini" style={{ height: 40, display: 'inline-flex', alignItems: 'center' }}>Скачать CSV</a>
+          </form>}
+          {can(s, 'export') && <a href="/api/admin/export" className="mini" style={{ height: 40 }}>Скачать CSV</a>}
         </div>
       </div>
 
-      <AdminBookings items={bookings} />
+      <AdminBookings items={bookings} canEdit={can(s, 'bookings.edit')} />
 
       <h2 style={{ marginTop: 28 }}>Загрузка мастеров сегодня</h2>
       <div className="table-wrap">
@@ -178,6 +188,16 @@ async function StaffView() {
   const counts = await sql`SELECT master_id, count(*)::int AS n FROM ch_bookings WHERE status IN ('new','confirmed') GROUP BY master_id`;
   const upcoming = Object.fromEntries(counts.map((c) => [c.master_id, c.n]));
   return <StaffEditor items={barbers} services={services} upcoming={upcoming} />;
+}
+
+async function TeamView() {
+  const team = await sql`SELECT email, name, role, active, created_at, last_login_at FROM ch_team ORDER BY created_at`;
+  return (
+    <TeamEditor
+      items={team.map((t) => ({ email: t.email, name: t.name, role: t.role, active: t.active, lastLogin: dt(t.last_login_at) }))}
+      roles={ROLES}
+    />
+  );
 }
 
 async function ServicesView() {

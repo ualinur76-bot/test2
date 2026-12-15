@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { CodeCells, CodeHelp } from '@/components/CodeBox';
 
-// Вход в админку в три шага: Gmail владельца → пароль из Vercel → код из письма
+// Вход в админку: Gmail → пароль (только у владельца) → код из письма
 export default function AdminGate() {
   const router = useRouter();
   const [step, setStep] = useState('email');
+  const [owner, setOwner] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -21,8 +23,7 @@ export default function AdminGate() {
     return () => clearTimeout(t);
   }, [wait]);
 
-  async function run(e, fn) {
-    e?.preventDefault();
+  async function run(fn) {
     setBusy(true);
     setError('');
     try {
@@ -34,47 +35,69 @@ export default function AdminGate() {
     }
   }
 
-  const sendPassword = (e) =>
-    run(e, async () => {
+  const start = (e) => {
+    e?.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Введите Gmail');
+    run(async () => {
+      const res = await api('/api/admin/auth', { step: 'start', email });
+      setOwner(res.next === 'password');
+      setStep(res.next);
+      if (res.next === 'code') setWait(30);
+    });
+  };
+
+  const sendPassword = (e) => {
+    e?.preventDefault();
+    run(async () => {
       await api('/api/admin/auth', { step: 'password', email, password });
       setStep('code');
       setWait(30);
     });
+  };
+
+  const verify = (e, full) => {
+    e?.preventDefault();
+    const c = full || code;
+    if (c.length !== 6) return setError('Введите 6 цифр из письма');
+    run(async () => {
+      await api('/api/admin/auth', { step: 'code', email, code: c });
+      router.refresh();
+    });
+  };
+
+  const reset = () => {
+    setStep('email');
+    setPassword('');
+    setCode('');
+    setError('');
+  };
+
+  const total = owner ? 3 : 2;
+  const num = step === 'email' ? 1 : step === 'password' ? 2 : total;
 
   return (
-    <div className="card" style={{ width: 'min(420px, 100%)', padding: 28 }}>
+    <div className="card" style={{ width: 'min(440px, 100%)', padding: 28 }}>
       <h1 style={{ fontSize: 24, fontWeight: 800 }}>Вход в админ-панель</h1>
       <p className="muted" style={{ marginTop: 6 }}>
-        Шаг {step === 'email' ? 1 : step === 'password' ? 2 : 3} из 3
+        Шаг {num} из {total}
       </p>
+
       {step === 'email' && (
-        // Шаг 1: только почта. Сервер не сообщает, верна ли она: ошибка будет одна на шаге пароля
-        <form
-          className="stack"
-          style={{ marginTop: 16 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            setError('');
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Введите Gmail владельца');
-            setStep('password');
-          }}
-        >
+        <form className="stack" style={{ marginTop: 16 }} onSubmit={start}>
           <div className="field">
-            <label htmlFor="a-email">Gmail владельца</label>
+            <label htmlFor="a-email">Ваш Gmail</label>
             <input id="a-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" autoFocus />
           </div>
-          <button type="submit" className="btn btn-block" disabled={!email}>
-            Далее
+          <button type="submit" className="btn btn-block" disabled={busy || !email}>
+            {busy ? 'Проверяем…' : 'Далее'}
           </button>
         </form>
       )}
+
       {step === 'password' && (
         <form className="stack" style={{ marginTop: 16 }} onSubmit={sendPassword}>
           <p className="muted">
-            {email} ·{' '}
-            <button type="button" className="link" onClick={() => { setStep('email'); setPassword(''); setError(''); }}>
-              изменить
-            </button>
+            {email} · <button type="button" className="link" onClick={reset}>изменить</button>
           </p>
           <input type="email" value={email} autoComplete="username" readOnly hidden />
           <div className="field">
@@ -86,27 +109,20 @@ export default function AdminGate() {
           </button>
         </form>
       )}
+
       {step === 'code' && (
-        <form
-          className="stack"
-          style={{ marginTop: 20 }}
-          onSubmit={(e) =>
-            run(e, async () => {
-              await api('/api/admin/auth', { step: 'code', email, code });
-              router.refresh();
-            })
-          }
-        >
-          <p className="muted">Отправили код на {email}. Доступ откроется на 12 часов на этом устройстве</p>
-          <input className="input code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" autoFocus aria-label="Код из письма" />
+        <form className="stack" style={{ marginTop: 16 }} onSubmit={verify}>
+          <p className="muted center">
+            Введите 6 цифр из письма на <b style={{ color: 'var(--text)' }}>{email}</b>. Доступ откроется на 12 часов на этом устройстве
+          </p>
+          <CodeCells value={code} onChange={setCode} onComplete={(v) => verify(null, v)} disabled={busy} />
           <button type="submit" className="btn btn-block" disabled={busy || code.length !== 6}>
             {busy ? 'Проверяем…' : 'Открыть панель'}
           </button>
-          <p className="muted">
-            {wait > 0 ? `Отправить код повторно через ${wait} с` : <button type="button" className="link" onClick={sendPassword}>Отправить код ещё раз</button>}
-          </p>
+          <CodeHelp wait={wait} onResend={owner ? sendPassword : start} noAccess={owner ? 'Смените ADMIN_EMAILS в Vercel' : 'Обратитесь к владельцу салона'} onCancel={reset} />
         </form>
       )}
+
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
