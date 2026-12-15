@@ -62,7 +62,7 @@ export async function whoIs(email) {
   if (!email) return null;
   if (isAdminEmail(email)) return { owner: true, title: 'Владелец', perms: OWNER_PERMS };
   const [m] = await sql`SELECT role, perms FROM ch_team WHERE email = ${email.toLowerCase()} AND active`;
-  return m ? { owner: false, title: m.role || 'Помощник', perms: cleanPerms(m.perms) } : null;
+  return m ? { owner: false, title: 'Помощник', perms: cleanPerms(m.perms) } : null;
 }
 
 // Для маршрутов API: сессия, только если у роли есть нужное право

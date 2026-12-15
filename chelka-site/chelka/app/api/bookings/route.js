@@ -1,9 +1,9 @@
 import { handler, readJson, rateLimit, ipOf, json, fail, audit } from '@/lib/http';
 import { sql } from '@/lib/db';
-import { totals, masterById, serviceById, fmtPrice } from '@/lib/catalog';
+import { totals, masterById, serviceById } from '@/lib/catalog';
 import { getServices, getBarbers } from '@/lib/data';
 import { nextDays, allSlots, dayText, toMin, nowInTz } from '@/lib/slots';
-import { cleanName, normPhone, cleanText, fmtPhone } from '@/lib/validate';
+import { cleanName, normPhone, cleanText, fmtPhone, maskedPhone } from '@/lib/validate';
 import { pickMaster } from '@/lib/availability';
 import { getSession } from '@/lib/session';
 import { newClaim } from '@/lib/claim';
@@ -76,7 +76,7 @@ export const POST = handler(async (req) => {
   }
 
   if (userId) await sql`UPDATE ch_users SET phone = COALESCE(phone, ${phone}), name = COALESCE(name, ${name}) WHERE id = ${userId}`;
-  await audit(session?.user.email || fmtPhone(phone), 'booking.create', { id: Number(row.id) }, ip);
+  await audit(session?.user.email || `гость ${maskedPhone(phone)}`, 'booking.create', { id: Number(row.id) }, ip);
 
   const info = {
     dayText: dayText(day),
@@ -87,7 +87,7 @@ export const POST = handler(async (req) => {
     name,
     phone: fmtPhone(phone),
   };
-  const jobs = [notifyAdmins(info), notifyTelegram(`Новая запись: ${info.dayText}, ${info.slot}\n${info.master} · ${info.services} · ${info.total}\n${info.name}, ${info.phone}`)];
+  const jobs = [notifyAdmins(info), notifyTelegram(`Новая запись: ${info.dayText}, ${info.slot}\n${info.master} · ${info.services}\n${info.name}, ${info.phone}`)];
   if (session) jobs.push(sendBookingToClient(session.user.email, info));
   await Promise.allSettled(jobs);
 

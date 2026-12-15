@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 import { SALON } from './catalog';
 import { adminEmails } from './session';
 import { HttpError } from './http';
+import { codeEmail, bookingClientEmail, bookingOwnerEmail } from './emailTemplates';
 
 let transport;
 function getTransport() {
@@ -18,17 +19,6 @@ function getTransport() {
   }
   return transport;
 }
-
-const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
-const wrap = (title, body) => `
-<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#202125">
-  <div style="font-size:20px;font-weight:700;margin-bottom:16px">${esc(SALON.name)}</div>
-  <div style="font-size:18px;font-weight:700;margin-bottom:12px">${esc(title)}</div>
-  ${body}
-  <div style="margin-top:24px;font-size:12px;color:#8a8d99">${esc(SALON.city)}, ${esc(SALON.address)} · ${esc(SALON.phone)}</div>
-</div>`;
 
 // Понятная причина, если Gmail не отправил письмо
 function mailError(e) {
@@ -60,23 +50,18 @@ async function send(to, subject, html, text) {
 }
 
 export async function sendCode(to, code, purpose) {
-  const admin = purpose === 'admin';
-  const title = admin ? 'Код для входа в админ-панель' : purpose === 'reset' ? 'Код для смены пароля' : purpose === 'login' ? 'Код для входа на сайт' : 'Код для регистрации';
-  const body = `
-    <div style="font-size:34px;letter-spacing:8px;font-weight:700;background:#f1f9fd;border-radius:12px;padding:16px;text-align:center">${esc(code)}</div>
-    <p style="font-size:14px;color:#55596a">Код действует 10 минут. Никому его не сообщайте. Если вы его не запрашивали, просто удалите письмо${admin || purpose === 'reset' ? '. Если это были не вы, смените пароль' : ''}</p>`;
-  await send(to, `${code} - ${title}`, wrap(title, body), `${title}: ${code}. Действует 10 минут`);
+  const m = codeEmail(code, purpose);
+  await send(to, m.subject, m.html, m.text);
 }
 
 export async function sendBookingToClient(to, b) {
-  const body = `<p style="font-size:15px;line-height:1.5">${esc(b.dayText)}, ${esc(b.slot)}<br>Мастер: ${esc(b.master)}<br>${esc(b.services)}<br>Итого: ${esc(b.total)}</p>
-  <p style="font-size:14px;color:#55596a">Подтвердим запись в течение 10 минут. Отменить можно в личном кабинете</p>`;
-  await send(to, `Вы записаны: ${b.dayText}, ${b.slot}`, wrap('Запись создана', body), `Вы записаны: ${b.dayText}, ${b.slot}`);
+  const m = bookingClientEmail(b);
+  await send(to, m.subject, m.html, m.text);
 }
 
 export async function notifyAdmins(b) {
   const list = adminEmails();
   if (!list.length) return;
-  const body = `<p style="font-size:15px;line-height:1.5">${esc(b.dayText)}, ${esc(b.slot)} · ${esc(b.master)}<br>${esc(b.services)} · ${esc(b.total)}<br>${esc(b.name)}, ${esc(b.phone)}</p>`;
-  await send(list.join(','), `Новая запись: ${b.dayText}, ${b.slot}`, wrap('Новая запись', body), `Новая запись: ${b.dayText}, ${b.slot}, ${b.name} ${b.phone}`);
+  const m = bookingOwnerEmail(b);
+  await send(list.join(','), m.subject, m.html, m.text);
 }

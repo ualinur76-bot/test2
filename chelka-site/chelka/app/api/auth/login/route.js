@@ -22,6 +22,9 @@ export const POST = handler(async (req) => {
 
   // Почта владельца: в личный кабинет пускает пароль из Vercel (ADMIN_PASSWORD). Админка открывается отдельно, по своему адресу
   if (isAdminEmail(email)) {
+    // Тот же пароль открывает первый шаг админки, поэтому и лимиты такие же строгие
+    await rateLimit(`admin:pass:ip:${ip}`, 5, 600);
+    await rateLimit('admin:pass:all', 20, 600);
     await verifyPassword(password, null);
     if (!checkAdminPassword(password)) {
       await audit(email, 'user.login_failed', { owner: true }, ip);

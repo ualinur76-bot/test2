@@ -3,7 +3,7 @@ import { sql } from '@/lib/db';
 import { nowInTz, dayText } from '@/lib/slots';
 import { serviceById, masterById } from '@/lib/catalog';
 import { getServices, getBarbers } from '@/lib/data';
-import { fmtPhone } from '@/lib/validate';
+import { fmtPhone, maskedPhone } from '@/lib/validate';
 import { runSecurityCheck } from '@/lib/securityCheck';
 import AdminGate from '@/components/admin/AdminGate';
 import AdminBookings from '@/components/admin/AdminBookings';
@@ -77,7 +77,7 @@ export default async function AdminPage({ searchParams }) {
         {view === 'bookings' && <BookingsView sp={sp} s={s} />}
         {view === 'staff' && <StaffView />}
         {view === 'services' && <ServicesView />}
-        {view === 'clients' && <ClientsView />}
+        {view === 'clients' && <ClientsView phones={can(s, 'phones')} />}
         {view === 'team' && <TeamView />}
         {view === 'security' && <SecurityView />}
       </main>
@@ -124,7 +124,7 @@ async function BookingsView({ sp, s }) {
     when: `${dayText(r.day)}, ${r.slot}`,
     name: r.name,
     // Смотрителю телефоны клиентов не показываем
-    phone: phones ? fmtPhone(r.phone) : `${fmtPhone(r.phone).slice(0, 8)}***-**-${r.phone.slice(-2)}`,
+    phone: phones ? fmtPhone(r.phone) : maskedPhone(r.phone),
     phoneRaw: phones ? r.phone : '',
     services: r.services.map((id) => serviceById(id, services)?.name || id).join(', '),
     master: masterById(r.master_id, barbers)?.name || r.master_id,
@@ -201,7 +201,7 @@ async function ServicesView() {
   return <ServicesEditor items={services} />;
 }
 
-async function ClientsView() {
+async function ClientsView({ phones }) {
   const users = await sql`
     SELECT u.email, u.name, u.phone, u.google_sub IS NOT NULL AS google, u.password_hash IS NOT NULL AS has_pass, u.created_at, u.last_login_at,
       (SELECT count(*) FROM ch_bookings b WHERE b.user_id = u.id) AS visits
@@ -219,7 +219,7 @@ async function ClientsView() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.email}>
-                  <td><b>{u.name || '-'}</b><br /><span className="muted">{u.email}{u.phone ? ` · ${fmtPhone(u.phone)}` : ''}</span></td>
+                  <td><b>{u.name || '-'}</b><br /><span className="muted">{u.email}{u.phone ? ` · ${phones ? fmtPhone(u.phone) : maskedPhone(u.phone)}` : ''}</span></td>
                   <td>{[u.google && 'Google', u.has_pass && 'Пароль'].filter(Boolean).join(', ') || 'Код'}</td>
                   <td>{u.visits}</td>
                   <td>{dt(u.created_at)}</td>
@@ -238,7 +238,7 @@ async function ClientsView() {
               {log.map((l, i) => (
                 <tr key={i}>
                   <td>{dt(l.created_at)}</td>
-                  <td style={{ wordBreak: 'break-all' }}>{l.actor}<br /><span className="muted">{l.ip}</span></td>
+                  <td style={{ wordBreak: 'break-all' }}>{!phones && /^\+7/.test(l.actor || '') ? maskedPhone(l.actor) : l.actor}<br /><span className="muted">{l.ip}</span></td>
                   <td>{l.action}</td>
                 </tr>
               ))}

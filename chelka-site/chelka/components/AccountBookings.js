@@ -98,7 +98,7 @@ function Card({ b, busy, onCancel, onMove }) {
         <span className={`status ${b.status}`}>{STATUS[b.status]}</span>
         <p style={{ fontWeight: 800, fontSize: 18, marginTop: 8 }}>{b.when}</p>
         <p className="muted">
-          {b.services} · {b.master} · {b.total}
+          {b.services} · {b.master}
         </p>
       </div>
       <div className="actions">

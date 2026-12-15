@@ -6,7 +6,7 @@ import AccountProfile from '@/components/AccountProfile';
 import LogoutButton from '@/components/LogoutButton';
 import { getSession, isAdminEmail } from '@/lib/session';
 import { sql } from '@/lib/db';
-import { serviceById, masterById, fmtPrice } from '@/lib/catalog';
+import { serviceById, masterById } from '@/lib/catalog';
 import { getServices, getBarbers } from '@/lib/data';
 import { dayText, nowInTz } from '@/lib/slots';
 import { fmtPhone } from '@/lib/validate';
@@ -38,7 +38,6 @@ export default async function AccountPage() {
       services: r.services.map((id) => serviceById(id, services)?.name || id).join(', '),
       masterId: r.master_id,
       master: masterById(r.master_id, barbers)?.name || '',
-      total: fmtPrice(r.total),
       status: r.status,
       upcoming: active && future,
       canChange: active && r.day >= now.day,

@@ -51,6 +51,12 @@ export function maskPhone(raw) {
   return out;
 }
 
+// Телефон для тех, кому его видеть нельзя: +7 (701) ***-**-67
+export function maskedPhone(p) {
+  const d = (p || '').replace(/\D/g, '').slice(-10);
+  return d.length === 10 ? `+7 (${d.slice(0, 3)}) ***-**-${d.slice(8)}` : '***';
+}
+
 export const isCode = (v) => typeof v === 'string' && /^\d{6}$/.test(v);
 
 // Правила пароля: от 8 символов, буквы и цифры, не совпадает с почтой

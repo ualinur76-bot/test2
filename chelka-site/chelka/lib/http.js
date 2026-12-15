@@ -72,6 +72,8 @@ export async function rateLimit(name, limit, windowSec) {
     await sql`DELETE FROM ch_rate_limits WHERE reset_at < now() - interval '1 day'`;
     await sql`DELETE FROM ch_email_codes WHERE created_at < now() - interval '2 days'`;
     await sql`DELETE FROM ch_sessions WHERE expires_at < now()`;
+    await sql`DELETE FROM ch_admin_sessions WHERE expires_at < now()`;
+    await sql`DELETE FROM ch_audit_log WHERE created_at < now() - interval '180 days'`;
   }
   if (rows[0].count > limit) {
     const w = Number(rows[0].wait) || windowSec;

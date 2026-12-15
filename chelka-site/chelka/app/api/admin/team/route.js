@@ -4,7 +4,6 @@ import { requirePerm } from '@/lib/admin';
 import { isAdminEmail } from '@/lib/session';
 import { normEmail, cleanName } from '@/lib/validate';
 import { cleanPerms } from '@/lib/roles';
-import { cleanText } from '@/lib/validate';
 
 export const runtime = 'nodejs';
 
@@ -20,7 +19,7 @@ export const POST = handler(async (req) => {
 
   if (body.action === 'save') {
     const name = cleanName(body.name);
-    const role = cleanText(body.role, 40) || 'Помощник';
+    const role = 'Помощник';
     // Сохраняются только известные галочки; «Команда» и «Безопасность» помощнику дать нельзя
     const perms = cleanPerms(body.perms);
     await sql`

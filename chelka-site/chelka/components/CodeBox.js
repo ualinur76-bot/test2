@@ -9,7 +9,7 @@ export function CodeCells({ value, onChange, onComplete, disabled }) {
   const digits = Array.from({ length: 6 }, (_, i) => value[i] || '');
 
   useEffect(() => {
-    refs.current[0]?.focus();
+    refs.current[0]?.focus({ preventScroll: true });
   }, []);
 
   const set = (next) => {

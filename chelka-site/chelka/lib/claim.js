@@ -8,7 +8,7 @@ import { sha256 } from './http';
 // Привязать запись к аккаунту можно только с того же устройства, где её сделали
 const PROD = process.env.NODE_ENV === 'production';
 const COOKIE = PROD ? '__Host-claim' : 'claim';
-const opts = { httpOnly: true, secure: PROD, sameSite: 'lax', path: '/', maxAge: 60 * 24 * 3600 };
+const opts = { httpOnly: true, secure: PROD, sameSite: 'lax', path: '/', maxAge: 7 * 24 * 3600 };
 
 async function readTokens() {
   const raw = (await cookies()).get(COOKIE)?.value || '';

@@ -31,6 +31,7 @@ export const POST = handler(async (req) => {
     const who = await whoIs(email);
     if (who && !who.owner) {
       await rateLimit(`send:mail30:${email}`, 1, 30);
+      await rateLimit(`send:mailh:${email}`, 10, 3600);
       await sendCode(email, await issueCode(email, 'admin'), 'admin');
       await audit(email, 'admin.code_sent', { team: true }, ip);
       return json({ ok: true, next: 'code' });
@@ -49,6 +50,7 @@ export const POST = handler(async (req) => {
       return fail(WRONG);
     }
     await rateLimit(`send:mail30:${email}`, 1, 30);
+    await rateLimit(`send:mailh:${email}`, 10, 3600);
     await sendCode(email, await issueCode(email, 'admin'), 'admin');
     await audit(email, 'admin.code_sent', { role: 'owner' }, ip);
     return json({ ok: true });

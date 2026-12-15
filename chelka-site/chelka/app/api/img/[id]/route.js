@@ -14,7 +14,7 @@ export async function GET(_req, { params }) {
   return new NextResponse(Buffer.from(row.data, 'base64'), {
     headers: {
       'Content-Type': row.mime,
-      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox",
     },
