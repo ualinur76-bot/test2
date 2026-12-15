@@ -1,7 +1,7 @@
 import { getAdminSession } from '@/lib/admin';
 import { sql } from '@/lib/db';
 import { nowInTz, dayText } from '@/lib/slots';
-import { serviceById, masterById, fmtPrice } from '@/lib/catalog';
+import { serviceById, masterById } from '@/lib/catalog';
 import { getServices, getBarbers } from '@/lib/data';
 import { fmtPhone } from '@/lib/validate';
 import { runSecurityCheck } from '@/lib/securityCheck';
@@ -97,8 +97,7 @@ async function BookingsView({ sp, s }) {
     SELECT
       count(*) FILTER (WHERE day = ${today}::date AND status IN ('new','confirmed','done')) AS today,
       count(*) FILTER (WHERE status = 'new') AS fresh,
-      count(*) FILTER (WHERE day BETWEEN ${today}::date AND ${today}::date + 6 AND status IN ('new','confirmed')) AS week,
-      coalesce(sum(total) FILTER (WHERE day BETWEEN ${today}::date AND ${today}::date + 6 AND status IN ('new','confirmed')), 0) AS week_sum
+      count(*) FILTER (WHERE day BETWEEN ${today}::date AND ${today}::date + 6 AND status IN ('new','confirmed')) AS week
     FROM ch_bookings`;
   const [ustats] = await sql`SELECT count(*) AS total, count(*) FILTER (WHERE created_at > now() - interval '7 days') AS week FROM ch_users`;
 
@@ -129,7 +128,6 @@ async function BookingsView({ sp, s }) {
     phoneRaw: phones ? r.phone : '',
     services: r.services.map((id) => serviceById(id, services)?.name || id).join(', '),
     master: masterById(r.master_id, barbers)?.name || r.master_id,
-    total: fmtPrice(r.total),
     status: r.status,
     comment: r.comment || '',
     registered: Boolean(r.user_id),
@@ -141,11 +139,10 @@ async function BookingsView({ sp, s }) {
 
   return (
     <>
-      <div className="stats">
+      <div className="stats" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
         <div className="stat"><small>Новые, ждут ответа</small><b>{stats.fresh}</b></div>
         <div className="stat"><small>Записей сегодня</small><b>{stats.today}</b></div>
         <div className="stat"><small>На 7 дней</small><b>{stats.week}</b></div>
-        <div className="stat"><small>Ожидаемая выручка, 7 дней</small><b>{fmtPrice(Number(stats.week_sum))}</b></div>
         <div className="stat"><small>Клиентов (+за неделю)</small><b>{ustats.total} <span className="muted">+{ustats.week}</span></b></div>
       </div>
 

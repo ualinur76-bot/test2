@@ -1300,6 +1300,10 @@ section {
   animation: fade 0.2s;
 }
 
+.sheet:focus {
+  outline: none;
+}
+
 .sheet {
   position: relative;
   width: min(520px, 100%);
@@ -1709,7 +1713,7 @@ section {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
   margin: 24px 0;
 }

@@ -44,7 +44,6 @@ export default function AdminBookings({ items, canEdit = true }) {
               <th>Клиент</th>
               <th>Услуги</th>
               <th>Мастер</th>
-              <th>Сумма</th>
               <th>Статус</th>
               <th>Действия</th>
             </tr>
@@ -70,7 +69,6 @@ export default function AdminBookings({ items, canEdit = true }) {
                 </td>
                 <td>{b.services}</td>
                 <td>{b.master}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{b.total}</td>
                 <td><span className={`status ${b.status}`}>{STATUS[b.status]}</span></td>
                 <td>
                   <div className="actions">
