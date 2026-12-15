@@ -4,7 +4,7 @@ import { cookies, headers } from 'next/headers';
 import { sql, hasDb } from './db';
 import { sha256, hmac, safeEqual } from './http';
 import { isAdminEmail } from './session';
-import { PERMS } from './roles';
+import { OWNER_PERMS, cleanPerms } from './roles';
 
 // Вход в админку отдельный от клиентского: своя cookie, своя таблица, 12 часов
 const PROD = process.env.NODE_ENV === 'production';
@@ -41,9 +41,9 @@ export async function getAdminSession() {
     const [row] = await sql`SELECT email FROM ch_admin_sessions WHERE token_hash = ${sha256(token)} AND expires_at > now()`;
     if (!row) return null;
     // Роль проверяется при каждом запросе: если помощника отключили или убрали из команды, доступ пропадает сразу
-    const role = await roleOf(row.email);
-    if (!role) return null;
-    return { email: row.email, role, perms: PERMS[role] };
+    const who = await whoIs(row.email);
+    if (!who) return null;
+    return { email: row.email, ...who };
   } catch (e) {
     console.error('admin session', e.message);
     return null;
@@ -57,12 +57,12 @@ export async function destroyAdminSession() {
   jar.set(COOKIE, '', { httpOnly: true, secure: PROD, sameSite: 'strict', path: '/', maxAge: 0 });
 }
 
-// Кто этот человек в админке: владелец, помощник из команды или никто
-export async function roleOf(email) {
+// Кто этот человек в админке: владелец, помощник из команды или никто. Права читаются из базы при каждом запросе
+export async function whoIs(email) {
   if (!email) return null;
-  if (isAdminEmail(email)) return 'owner';
-  const [m] = await sql`SELECT role FROM ch_team WHERE email = ${email.toLowerCase()} AND active`;
-  return m && PERMS[m.role] ? m.role : null;
+  if (isAdminEmail(email)) return { owner: true, title: 'Владелец', perms: OWNER_PERMS };
+  const [m] = await sql`SELECT role, perms FROM ch_team WHERE email = ${email.toLowerCase()} AND active`;
+  return m ? { owner: false, title: m.role || 'Помощник', perms: cleanPerms(m.perms) } : null;
 }
 
 // Для маршрутов API: сессия, только если у роли есть нужное право

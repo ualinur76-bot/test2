@@ -3,7 +3,8 @@ import { sql } from '@/lib/db';
 import { requirePerm } from '@/lib/admin';
 import { isAdminEmail } from '@/lib/session';
 import { normEmail, cleanName } from '@/lib/validate';
-import { TEAM_ROLES } from '@/lib/roles';
+import { cleanPerms } from '@/lib/roles';
+import { cleanText } from '@/lib/validate';
 
 export const runtime = 'nodejs';
 
@@ -18,15 +19,14 @@ export const POST = handler(async (req) => {
   if (isAdminEmail(email)) return fail('Это почта владельца, у неё и так полный доступ');
 
   if (body.action === 'save') {
-    if (!TEAM_ROLES.includes(body.role)) return fail('Выберите роль');
     const name = cleanName(body.name);
-    const active = body.active !== false;
+    const role = cleanText(body.role, 40) || 'Помощник';
+    // Сохраняются только известные галочки; «Команда» и «Безопасность» помощнику дать нельзя
+    const perms = cleanPerms(body.perms);
     await sql`
-      INSERT INTO ch_team (email, name, role, active, added_by) VALUES (${email}, ${name}, ${body.role}, ${active}, ${s.email})
-      ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role, active = EXCLUDED.active`;
-    // При смене роли или отключении закрываем его открытые входы
-    await sql`DELETE FROM ch_admin_sessions WHERE email = ${email}`;
-    await audit(s.email, 'admin.team_save', { email, role: body.role, active }, ipOf(req));
+      INSERT INTO ch_team (email, name, role, perms, active, added_by) VALUES (${email}, ${name}, ${role}, ${perms}, true, ${s.email})
+      ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role, perms = EXCLUDED.perms, active = true`;
+    await audit(s.email, 'admin.team_save', { email, role, perms }, ipOf(req));
     return json({ ok: true });
   }
 

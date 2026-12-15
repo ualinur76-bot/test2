@@ -71,12 +71,18 @@ CREATE TABLE IF NOT EXISTS ch_admin_sessions (
 CREATE TABLE IF NOT EXISTS ch_team (
   email TEXT PRIMARY KEY,
   name TEXT NOT NULL DEFAULT '',
-  role TEXT NOT NULL CHECK (role IN ('manager', 'reception', 'viewer')),
+  role TEXT NOT NULL DEFAULT '',
   active BOOLEAN NOT NULL DEFAULT true,
   added_by TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_login_at TIMESTAMPTZ
 );
+
+ALTER TABLE ch_team DROP CONSTRAINT IF EXISTS ch_team_role_check;
+ALTER TABLE ch_team ADD COLUMN IF NOT EXISTS perms TEXT[] NOT NULL DEFAULT '{bookings.view}';
+UPDATE ch_team SET perms = '{bookings.view,bookings.edit,phones,export,staff,services,clients}', role = 'Менеджер' WHERE role = 'manager';
+UPDATE ch_team SET perms = '{bookings.view,bookings.edit,phones,clients}', role = 'Администратор' WHERE role = 'reception';
+UPDATE ch_team SET perms = '{bookings.view}', role = 'Смотритель' WHERE role = 'viewer';
 
 CREATE TABLE IF NOT EXISTS ch_rate_limits (
   key TEXT PRIMARY KEY,

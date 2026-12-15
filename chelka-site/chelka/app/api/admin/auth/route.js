@@ -4,7 +4,7 @@ import { isAdminEmail } from '@/lib/session';
 import { issueCode, checkCode } from '@/lib/codes';
 import { sendCode } from '@/lib/mail';
 import { sql } from '@/lib/db';
-import { checkAdminPassword, adminPasswordSet, createAdminSession, destroyAdminSession, roleOf } from '@/lib/admin';
+import { checkAdminPassword, adminPasswordSet, createAdminSession, destroyAdminSession, whoIs } from '@/lib/admin';
 import { notifyTelegram } from '@/lib/telegram';
 
 export const runtime = 'nodejs';
@@ -28,11 +28,11 @@ export const POST = handler(async (req) => {
   if (body.step === 'start') {
     await rateLimit(`admin:start:ip:${ip}`, 10, 600);
     if (!email) return fail('Введите Gmail');
-    const role = await roleOf(email);
-    if (role && role !== 'owner') {
+    const who = await whoIs(email);
+    if (who && !who.owner) {
       await rateLimit(`send:mail30:${email}`, 1, 30);
       await sendCode(email, await issueCode(email, 'admin'), 'admin');
-      await audit(email, 'admin.code_sent', { role }, ip);
+      await audit(email, 'admin.code_sent', { team: true }, ip);
       return json({ ok: true, next: 'code' });
     }
     // Владельцу и любой чужой почте отвечаем одинаково: по ответу нельзя понять, чья это почта
@@ -57,17 +57,17 @@ export const POST = handler(async (req) => {
   if (body.step === 'code') {
     await rateLimit(`admin:code:ip:${ip}`, 10, 600);
     const code = String(body.code || '').replace(/\D/g, '');
-    const role = await roleOf(email);
-    if (!email || !role || !isCode(code)) return fail('Неверный код');
+    const who = await whoIs(email);
+    if (!email || !who || !isCode(code)) return fail('Неверный код');
     const res = await checkCode(email, 'admin', code);
     if (!res.ok) {
       await audit(email, 'admin.code_wrong', {}, ip);
       return fail(res.error);
     }
     await createAdminSession(email);
-    if (role !== 'owner') await sql`UPDATE ch_team SET last_login_at = now() WHERE email = ${email}`;
-    await audit(email, 'admin.login', { role }, ip);
-    await notifyTelegram(`Вход в админ-панель: ${email} (${role}), IP ${ip}`);
+    if (!who.owner) await sql`UPDATE ch_team SET last_login_at = now() WHERE email = ${email}`;
+    await audit(email, 'admin.login', { title: who.title }, ip);
+    await notifyTelegram(`Вход в админ-панель: ${email} (${who.title}), IP ${ip}`);
     return json({ ok: true });
   }
 

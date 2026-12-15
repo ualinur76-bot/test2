@@ -11,7 +11,7 @@ import AdminLogout from '@/components/admin/AdminLogout';
 import StaffEditor from '@/components/admin/StaffEditor';
 import ServicesEditor from '@/components/admin/ServicesEditor';
 import TeamEditor from '@/components/admin/TeamEditor';
-import { ROLES, can } from '@/lib/roles';
+import { can } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Панель управления', robots: { index: false, follow: false } };
@@ -58,7 +58,7 @@ export default async function AdminPage({ searchParams }) {
         <div className="wrap">
           <b style={{ fontSize: 18 }}>Чёлка · управление</b>
           <span className="muted hide-m">
-            {s.email} · {ROLES[s.role].title}
+            {s.email} · {s.title}
           </span>
           <div className="header-right">
             <a href="/" className="mini">Сайт</a>
@@ -191,11 +191,10 @@ async function StaffView() {
 }
 
 async function TeamView() {
-  const team = await sql`SELECT email, name, role, active, created_at, last_login_at FROM ch_team ORDER BY created_at`;
+  const team = await sql`SELECT email, name, role, perms, last_login_at FROM ch_team WHERE active ORDER BY created_at`;
   return (
     <TeamEditor
-      items={team.map((t) => ({ email: t.email, name: t.name, role: t.role, active: t.active, lastLogin: dt(t.last_login_at) }))}
-      roles={ROLES}
+      items={team.map((t) => ({ email: t.email, name: t.name, role: t.role, perms: t.perms || [], lastLogin: t.last_login_at ? dt(t.last_login_at) : '' }))}
     />
   );
 }
