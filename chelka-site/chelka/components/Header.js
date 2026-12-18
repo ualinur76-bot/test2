@@ -28,7 +28,7 @@ export default function Header({ user, landing = false }) {
               <a href="/login" className="btn btn-sm btn-ghost">
                 Войти
               </a>
-              <a href="/register" className="btn btn-sm btn-soft">
+              <a href="/register" className="btn btn-sm btn-soft hide-xs">
                 Регистрация
               </a>
             </>

@@ -1818,6 +1818,9 @@ section {
 
 /* ===== Планшет ===== */
 @media (max-width: 980px) {
+  .nav {
+    display: none;
+  }
   .grid2 {
     grid-template-columns: 1fr;
   }
@@ -1918,18 +1921,51 @@ section {
   .masters {
     grid-template-columns: 1fr;
   }
+  /* Карточка мастера на телефоне: фото и имя сверху, описание и кнопка на всю ширину */
   .master {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-areas:
+      'pic name'
+      'pic tag'
+      'note note'
+      'btn btn';
+    column-gap: 14px;
+    row-gap: 6px;
+    padding: 14px;
   }
-  .master img {
-    width: 120px;
-    aspect-ratio: auto;
-    height: auto;
-    min-height: 100%;
+  .master > img,
+  .master > .noimg {
+    grid-area: pic;
+    width: 96px;
+    height: 96px;
+    aspect-ratio: 1 / 1;
+    border-radius: 16px !important;
+  }
+  .master-body {
+    display: contents;
+  }
+  .master-body h3 {
+    grid-area: name;
+    align-self: end;
+    font-size: 19px;
+  }
+  .master-body .tag {
+    grid-area: tag;
+    align-self: start;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .master-body p {
+    grid-area: note;
+    margin-top: 6px;
   }
   .master-body .btn {
-    height: 40px;
-    font-size: 14px;
+    grid-area: btn;
+    width: 100%;
+    margin-top: 6px;
+    height: 46px;
+    font-size: 15px;
     padding: 0 14px;
   }
   .review,
@@ -1987,6 +2023,68 @@ section {
 @keyframes up {
   from {
     transform: translateY(100%);
+  }
+}
+
+/* Узкие телефоны и крупный шрифт в настройках телефона: ничего не вылезает за экран */
+@media (max-width: 400px) {
+  .wrap {
+    padding: 0 16px;
+  }
+  .item {
+    gap: 12px;
+  }
+  .item-pic {
+    flex-basis: 84px;
+    height: 84px;
+  }
+  .item-name,
+  .item-desc {
+    overflow-wrap: anywhere;
+  }
+  .tabs {
+    margin: 20px -16px 0;
+    padding: 10px 16px;
+  }
+  .header .wrap {
+    gap: 8px;
+  }
+  .logo {
+    font-size: 20px;
+  }
+  .logo svg {
+    width: 28px;
+    height: 28px;
+  }
+  .btn {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .btn-block,
+  .hero-info .btn,
+  .master-body .btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+    height: auto;
+    min-height: 48px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .h2 {
+    font-size: 22px;
+  }
+  .hero-title h1 {
+    font-size: 24px;
+  }
+  .times {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 340px) {
+  .hide-xs {
+    display: none;
   }
 }
 
